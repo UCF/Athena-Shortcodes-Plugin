@@ -9,7 +9,7 @@
     "gulp-rename": "^2.0.0",
     "gulp-sass": "^6.0.1",
     "merge": "^2.1.1",
-    "sass": "^1.109.0",
+    "sass": "^1.108.2",
     "stylelint": "^16.26.1",
     "stylelint-config-twbs-bootstrap": "^16.1.0"
   },
