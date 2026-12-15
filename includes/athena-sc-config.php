@@ -13,7 +13,8 @@ if ( ! class_exists( 'ATHENA_SC_Plugin_Option' ) ) {
 			$field_desc      = null,
 			$field_type      = 'text',
 			$field_options   = null,
-			$field_options_section = 'athena_sc_settings_general';
+			$field_options_section = 'athena_sc_settings_general',
+			$keep_on_deactivation = false; // when true, deactivating the plugin keeps the stored value
 
 		function __construct( $option_name, $args=array() ) {
 			$this->option_name     = $option_name;
@@ -24,6 +25,7 @@ if ( ! class_exists( 'ATHENA_SC_Plugin_Option' ) ) {
 			$this->field_type      = isset( $args['field_type'] ) ? $args['field_type'] : $this->field_type;
 			$this->field_options   = isset( $args['field_options'] ) ? $args['field_options'] : $this->field_options;
 			$this->field_options_section = isset( $args['field_options_section'] ) ? $args['field_options_section'] : $this->field_options_section;
+			$this->keep_on_deactivation = isset( $args['keep_on_deactivation'] ) ? (bool) $args['keep_on_deactivation'] : $this->keep_on_deactivation;
 		}
 
 		/**
@@ -49,7 +51,37 @@ if ( ! class_exists( 'ATHENA_SC_Config' ) ) {
 	class ATHENA_SC_Config {
 		public static
 			$option_prefix = 'athena_sc_',
-			$settings_page_prefix = 'athena_sc_settings';
+			$settings_page_prefix = 'athena_sc_settings',
+			// Set by `wp athena-sc migrate run` once a site's content has been
+			// migrated to Athena v2. Not a settings-page option, so
+			// delete_options() never touches it.
+			$migrated_option = 'athena_sc_v2_migrated';
+
+		/**
+		 * Framework versions the plugin can output markup for.
+		 *
+		 * @since 1.0.0
+		 * @return array Version slugs mapped to display labels
+		 **/
+		public static function get_framework_versions() {
+			return array(
+				'v1' => 'Athena v1',
+				'v2' => 'Athena v2'
+			);
+		}
+
+		/**
+		 * Sanitizes the framework version option. Anything other than a
+		 * known version falls back to v1.
+		 *
+		 * @since 1.0.0
+		 * @param mixed $value Option value
+		 * @return string A framework version slug
+		 **/
+		public static function format_framework_version( $value ) {
+			$versions = self::get_framework_versions();
+			return ( is_string( $value ) && isset( $versions[$value] ) ) ? $value : 'v1';
+		}
 
 		/**
 		 * Returns a full list of plugin option objects.
@@ -60,6 +92,20 @@ if ( ! class_exists( 'ATHENA_SC_Config' ) ) {
 		 **/
 		public static function get_options() {
 			return array(
+				new ATHENA_SC_Plugin_Option( self::$option_prefix . 'framework_version', array(
+					'default'         => 'v1',
+					'format_callback' => array( 'ATHENA_SC_Config', 'format_framework_version' ),
+					'field_title'     => 'Athena Framework version',
+					'field_desc'      => "The version of the Athena Framework your theme runs. Shortcode markup and
+										  editor styles follow this setting.
+										  <br>Switch to Athena v2 by running <code>wp athena-sc migrate run</code>, which
+										  updates existing content and sets this option when it finishes.",
+					'field_type'      => 'select',
+					'field_options'   => self::get_framework_versions(),
+					// Content on a v2 site has been migrated, so deactivating
+					// and reactivating the plugin must not put it back on v1.
+					'keep_on_deactivation' => true
+				) ),
 				new ATHENA_SC_Plugin_Option( self::$option_prefix . 'enable_tinymce_formatting', array(
 					'default'         => false,
 					'format_callback' => 'wp_validate_boolean',
@@ -159,7 +205,8 @@ if ( ! class_exists( 'ATHENA_SC_Config' ) ) {
 
 		/**
 		 * Deletes options via the WP Options API that are utilized by the
-		 * plugin.  Intended to be run on plugin uninstallation.
+		 * plugin.  Intended to be run on plugin deactivation.  Options
+		 * marked `keep_on_deactivation` are left in place.
 		 *
 		 * @author Jo Dickson
 		 * @since 0.4.0
@@ -167,6 +214,9 @@ if ( ! class_exists( 'ATHENA_SC_Config' ) ) {
 		 **/
 		public static function delete_options() {
 			foreach ( self::get_options() as $option ) {
+				if ( $option->keep_on_deactivation ) {
+					continue;
+				}
 				delete_option( $option->option_name );
 			}
 		}
@@ -283,7 +333,8 @@ if ( ! class_exists( 'ATHENA_SC_Config' ) ) {
 						array(  // extra arguments to pass to the callback function
 							'label_for'   => $option->option_name,
 							'description' => $option->field_desc ?: '',
-							'type'        => $option->field_type ?: 'text'
+							'type'        => $option->field_type ?: 'text',
+							'options'     => $option->field_options ?: array()
 						)
 					);
 				}
@@ -310,6 +361,21 @@ if ( ! class_exists( 'ATHENA_SC_Config' ) ) {
 					ob_start();
 				?>
 					<input type="checkbox" id="<?php echo $option_name; ?>" name="<?php echo $option_name; ?>" <?php checked( $current_value ); ?>>
+					<p class="description">
+						<?php echo $description; ?>
+					</p>
+				<?php
+					$markup = ob_get_clean();
+					break;
+
+				case 'select':
+					ob_start();
+				?>
+					<select id="<?php echo esc_attr( $option_name ); ?>" name="<?php echo esc_attr( $option_name ); ?>">
+						<?php foreach ( $args['options'] as $value => $label ) : ?>
+						<option value="<?php echo esc_attr( $value ); ?>" <?php selected( $current_value, $value ); ?>><?php echo esc_html( $label ); ?></option>
+						<?php endforeach; ?>
+					</select>
 					<p class="description">
 						<?php echo $description; ?>
 					</p>
@@ -373,6 +439,7 @@ if ( ! class_exists( 'ATHENA_SC_Config' ) ) {
 
 		<div class="wrap">
 			<h1><?php echo get_admin_page_title(); ?></h1>
+			<?php self::unmigrated_notice_html(); ?>
 			<form method="post" action="options.php">
 				<?php
 				settings_fields( self::$settings_page_prefix );
@@ -385,5 +452,79 @@ if ( ! class_exists( 'ATHENA_SC_Config' ) ) {
 		<?php
 			echo ob_get_clean();
 		}
+
+
+		/**
+		 * Displays a warning on the settings page when the site is set to
+		 * Athena v2 but its content has not been migrated.
+		 *
+		 * @since 1.0.0
+		 * @return void
+		 **/
+		public static function unmigrated_notice_html() {
+			if ( athena_sc_get_framework_version() !== 'v2' || athena_sc_is_site_migrated() ) {
+				return;
+			}
+		?>
+			<div class="notice notice-warning inline">
+				<p>
+					<strong>This site is set to Athena v2, but its content has not been migrated.</strong>
+					Existing shortcodes and content still use Athena v1 classes, and some of them
+					display differently on v2. For example, <code>bg-secondary</code> is white in v1
+					and black in v2.
+				</p>
+				<p>
+					Run <code>wp athena-sc migrate audit</code> to see what would change, then
+					<code>wp athena-sc migrate run</code> to update it.
+				</p>
+			</div>
+		<?php
+		}
+	}
+}
+
+
+if ( ! function_exists( 'athena_sc_get_framework_version' ) ) {
+	/**
+	 * Returns the Athena Framework version this site outputs markup for.
+	 * Every v1/v2 branch in the plugin should go through this function.
+	 *
+	 * @since 1.0.0
+	 * @return string 'v1' or 'v2'
+	 **/
+	function athena_sc_get_framework_version() {
+		return ATHENA_SC_Config::format_framework_version(
+			get_option( ATHENA_SC_Config::$option_prefix . 'framework_version' )
+		);
+	}
+}
+
+if ( ! function_exists( 'athena_sc_is_site_migrated' ) ) {
+	/**
+	 * Returns whether `wp athena-sc migrate run` has migrated this
+	 * site's content to Athena v2.
+	 *
+	 * @since 1.0.0
+	 * @return bool
+	 **/
+	function athena_sc_is_site_migrated() {
+		return (bool) get_option( ATHENA_SC_Config::$migrated_option );
+	}
+}
+
+if ( ! function_exists( 'athena_sc_get_editor_stylesheet_url' ) ) {
+	/**
+	 * Returns the URL of the editor stylesheet for the active
+	 * framework version.
+	 *
+	 * @since 1.0.0
+	 * @return string Stylesheet URL
+	 **/
+	function athena_sc_get_editor_stylesheet_url() {
+		$filename = athena_sc_get_framework_version() === 'v2'
+			? 'athena-editor-styles-v2.min.css'
+			: 'athena-editor-styles.min.css';
+
+		return plugins_url( 'static/css/' . $filename, ATHENA_SC__PLUGIN_FILE );
 	}
 }
