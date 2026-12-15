@@ -1,3 +1,6 @@
 # Collapse compiled assets and the lockfile in GitHub diffs so reviews focus on source
 static/css/*.min.css linguist-generated=true
 package-lock.json linguist-generated=true
+
+# Development-only files, left out of release archives
+/tests export-ignore
