@@ -65,9 +65,16 @@ render() {
 render "$work/baseline" baseline
 render "$plugin_dir" current
 
-cases=$(grep -c '^=== ' "$work/current.html" || true)
+php "$plugin_dir/tests/v1-snapshot/compare.php" "$work/baseline.html" "$work/current.html" "$work" > "$work/skipped.txt"
+cases=$(grep -c '^=== ' "$work/current.cmp" || true)
+skipped=$(grep -c . "$work/skipped.txt" || true)
 
-if diff -u --label "$baseline" --label "working tree" "$work/baseline.html" "$work/current.html"; then
+if [ "$skipped" -gt 0 ]; then
+	echo "v1 snapshot: skipped $skipped cases that error under $baseline:"
+	sed 's/^/  /' "$work/skipped.txt"
+fi
+
+if diff -u --label "$baseline" --label "working tree" "$work/baseline.cmp" "$work/current.cmp"; then
 	echo "v1 snapshot: $cases cases render identically to $baseline."
 else
 	echo "v1 snapshot: output differs from $baseline (see the diff above)." >&2
