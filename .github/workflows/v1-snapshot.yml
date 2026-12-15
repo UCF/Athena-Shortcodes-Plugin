@@ -1,0 +1,71 @@
+# Checks that, on a site set to Athena v1, this branch renders every
+# shortcode exactly as 0.7.12 does. See tests/v1-snapshot/README.md.
+#
+# Runs on every pull request, and on pushes to release branches. It installs
+# WordPress with its default theme, activates the plugin from this checkout
+# and runs tests/v1-snapshot/run.sh, which fails on any difference and prints
+# the diff in the job log.
+
+name: v1 snapshot
+
+on:
+  pull_request:
+  push:
+    branches:
+      - 'rc-v*'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: v1-snapshot-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  v1-snapshot:
+    runs-on: ubuntu-latest
+
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ROOT_PASSWORD: root
+          MYSQL_DATABASE: wordpress
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -proot"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=20
+
+    env:
+      WP_PATH: /tmp/wordpress
+      PLUGIN_SLUG: Athena-Shortcodes-Plugin
+
+    steps:
+      - name: Check out the plugin
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # run.sh checks out the v0.7.12 tag, so fetch full history and tags.
+          fetch-depth: 0
+
+      - name: Set up PHP and WP-CLI
+        uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+        with:
+          php-version: '8.3'
+          tools: wp-cli
+          coverage: none
+
+      - name: Install WordPress
+        run: |
+          wp core download --path="$WP_PATH"
+          wp config create --path="$WP_PATH" --dbname=wordpress --dbuser=root --dbpass=root --dbhost=127.0.0.1 --skip-check
+          wp core install --path="$WP_PATH" --url=http://localhost --title="v1 snapshot" \
+            --admin_user=admin --admin_password=password --admin_email=admin@example.com --skip-email
+          ln -s "$GITHUB_WORKSPACE" "$WP_PATH/wp-content/plugins/$PLUGIN_SLUG"
+          wp plugin activate "$PLUGIN_SLUG" --path="$WP_PATH"
+          wp core version --path="$WP_PATH"
+
+      - name: Compare with 0.7.12
+        run: '"$WP_PATH/wp-content/plugins/$PLUGIN_SLUG/tests/v1-snapshot/run.sh" --path="$WP_PATH"'
