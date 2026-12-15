@@ -1,0 +1,63 @@
+// Editor stylesheet for sites running Athena v2.
+// The Athena v1 equivalent is athena-editor-styles.scss.
+@import './ucf-athena-framework/src/scss/framework';
+
+[contenteditable]:focus {
+  outline: none;
+}
+
+#tinymce {
+  // !important necessary here to override !important styles added
+  // by WordPress when "distraction-free" editing mode is enabled
+  padding: $grid-gutter-width * .5 !important;
+
+  .media-background {
+    position: static;
+  }
+
+  // Force WP's alignment classes to override Athena
+  // alignment classes when present. The v1 float classes
+  // stay listed for content that has not been migrated.
+  .alignleft,
+  .alignleft.float-end,
+  .alignleft.float-right,
+  .alignleft.mx-auto.d-block {
+    float: left !important;
+  }
+
+  .aligncenter,
+  .aligncenter.float-start,
+  .aligncenter.float-end,
+  .aligncenter.float-left,
+  .aligncenter.float-right {
+    display: block;
+    float: none !important;
+    margin-left: auto;
+    margin-right: auto;
+  }
+
+  .alignright,
+  .alignright.float-start,
+  .alignright.float-left,
+  .alignright.mx-auto.d-block {
+    float: right !important;
+  }
+
+  .alignnone,
+  .alignnone.float-start,
+  .alignnone.float-end,
+  .alignnone.float-left,
+  .alignnone.mx-auto.d-block,
+  .alignnone.float-right {
+    display: inline-block !important;
+    float: none !important;
+  }
+
+  // Unset .stretched-link behavior to support usage within
+  // shortcode-generated containing blocks
+  .stretched-link {
+    &::#{$stretched-link-pseudo-element} {
+      position: static;
+    }
+  }
+}
