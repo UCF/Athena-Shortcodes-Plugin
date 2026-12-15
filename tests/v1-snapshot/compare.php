@@ -6,10 +6,25 @@
  *
  * Fails if either render is missing a fixture case or repeats one, so a
  * case can't silently drop out of the comparison. Otherwise writes
- * baseline.cmp and current.cmp to <out-dir>. Cases that threw an
- * error under the baseline are left out of both, because the baseline has
- * no output for them to match. Their names are printed to STDOUT.
+ * baseline.cmp and current.cmp to <out-dir>. A case that threw one of the
+ * known errors below under the baseline is left out of both, because the
+ * baseline has no output for it to match, and is printed to STDOUT. Any
+ * other baseline error fails the comparison, so a change to the test
+ * environment can't quietly reduce coverage.
  */
+
+/**
+ * Errors the baseline is known to throw, and why. A case is skipped only
+ * if its baseline output is exactly one of these. Not every environment
+ * throws them, so a run that skips nothing still passes.
+ */
+const ATHENA_SC_KNOWN_BASELINE_ERRORS = array(
+	// On newer libxml versions, [nav-item] content that starts with text
+	// becomes a DOMText node, and 0.7.12's lookahead calls getAttribute()
+	// on it. The baseline will always throw this; #118 fixes it in the
+	// current code.
+	'Error: Call to undefined method DOMText::getAttribute() (sc-nav.php:204)',
+);
 
 list( , $fixtures_file, $baseline_file, $current_file, $out_dir ) = array_pad( $argv, 5, null );
 if ( ! $fixtures_file || ! $baseline_file || ! $current_file || ! $out_dir ) {
@@ -54,10 +69,25 @@ if ( array_keys( $baseline ) !== array_keys( $current ) ) {
 }
 
 $skipped = array();
+$unknown = array();
 foreach ( $baseline as $name => $output ) {
-	if ( strpos( $output, '!!! ' ) === 0 ) {
-		$skipped[] = $name;
+	if ( strpos( $output, '!!! ' ) !== 0 ) {
+		continue;
 	}
+	if ( in_array( rtrim( substr( $output, 4 ) ), ATHENA_SC_KNOWN_BASELINE_ERRORS, true ) ) {
+		$skipped[] = $name;
+	} else {
+		$unknown[] = "  $name: " . rtrim( $output );
+	}
+}
+if ( $unknown ) {
+	fwrite(
+		STDERR,
+		count( $unknown ) . " cases throw an unexpected error under the baseline:\n"
+		. implode( "\n", $unknown ) . "\n"
+		. "Fix the test environment, or add the error to ATHENA_SC_KNOWN_BASELINE_ERRORS in compare.php with a comment saying why.\n"
+	);
+	exit( 1 );
 }
 
 foreach ( array( 'baseline' => $baseline, 'current' => $current ) as $label => $cases ) {
