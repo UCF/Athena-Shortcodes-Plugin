@@ -4,11 +4,10 @@
   outline: none;
 }
 
-// sass-lint:disable no-ids
 #tinymce {
   // !important necessary here to override !important styles added
   // by WordPress when "distraction-free" editing mode is enabled
-  padding: $grid-gutter-width-base * .5 !important; // sass-lint:disable-line no-important
+  padding: $grid-gutter-width-base * .5 !important;
 
   .media-background {
     position: static;
@@ -19,14 +18,14 @@
   .alignleft,
   .alignleft.float-right,
   .alignleft.mx-auto.d-block {
-    float: left !important; // sass-lint:disable-line no-important
+    float: left !important;
   }
 
   .aligncenter,
   .aligncenter.float-left,
   .aligncenter.float-right {
     display: block;
-    float: none !important; // sass-lint:disable-line no-important
+    float: none !important;
     margin-left: auto;
     margin-right: auto;
   }
@@ -34,14 +33,13 @@
   .alignright,
   .alignright.float-left,
   .alignright.mx-auto.d-block {
-    float: right !important; // sass-lint:disable-line no-important
+    float: right !important;
   }
 
   .alignnone,
   .alignnone.float-left,
   .alignnone.mx-auto.d-block,
   .alignnone.float-right {
-    // sass-lint:disable-block no-important
     display: inline-block !important;
     float: none !important;
   }
@@ -54,4 +52,3 @@
     }
   }
 }
-// sass-lint:enable no-ids

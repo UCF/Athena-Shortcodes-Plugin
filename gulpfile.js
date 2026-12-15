@@ -5,7 +5,6 @@ const autoprefixer = require('gulp-autoprefixer');
 const cleanCSS = require('gulp-clean-css');
 const rename = require('gulp-rename');
 const sass = require('gulp-sass')(require('sass'));
-const sassLint = require('gulp-sass-lint');
 const readme = require('gulp-readme-to-markdown');
 const merge = require('merge');
 
@@ -36,11 +35,21 @@ if (fs.existsSync('./gulp-config.json')) {
 //
 
 // Base SCSS linting function
-function lintSCSS(src) {
-  return gulp.src(src)
-    .pipe(sassLint())
-    .pipe(sassLint.format())
-    .pipe(sassLint.failOnError());
+// NOTE: see linter rules and excluded files in .stylelintrc.json
+async function lintSCSS(src) {
+  const stylelint = (await import('stylelint')).default;
+  const result = await stylelint.lint({
+    files: src,
+    formatter: 'string'
+  });
+
+  if (result.report) {
+    console.log(result.report); // eslint-disable-line no-console
+  }
+
+  if (result.errored) {
+    throw new Error('Stylelint found errors in SCSS files.');
+  }
 }
 
 // Base SCSS compile function
@@ -49,9 +58,17 @@ function buildCSS(src, dest) {
 
   return gulp.src(src)
     .pipe(sass({
-      includePaths: [config.src.scssPath, config.packagesPath]
+      loadPaths: [config.src.scssPath, config.packagesPath],
+      // Athena and Bootstrap still use `@import` and Sass's global
+      // functions. Silence only those known deprecations in dependency
+      // code; warnings from our own files still print.
+      quietDeps: true,
+      silenceDeprecations: ['import', 'global-builtin', 'color-functions', 'if-function']
     })
-      .on('error', sass.logError))
+      .on('error', function (error) {
+        sass.logError.call(this, error);
+        process.exitCode = 1;
+      }))
     .pipe(cleanCSS())
     .pipe(autoprefixer({
       // Supported browsers added in package.json ("browserslist")
