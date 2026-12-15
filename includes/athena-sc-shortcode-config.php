@@ -26,7 +26,7 @@ if ( ! class_exists( 'ATHENA_SC_Shortcode_Config' ) ) {
 		}
 
 		public static function register_shortcodes_preview_styles( $stylesheets ) {
-			$stylesheets[] = plugins_url( 'static/css/athena-editor-styles.min.css', ATHENA_SC__PLUGIN_FILE );
+			$stylesheets[] = athena_sc_get_editor_stylesheet_url();
 			return $stylesheets;
 		}
 
