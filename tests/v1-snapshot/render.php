@@ -65,11 +65,17 @@ $out = function( $name, $output ) {
 // run. compare.php skips cases that error under the baseline, since the
 // baseline has no output for them to match.
 foreach ( $cases as $case ) {
+	$ob_level = ob_get_level();
 	try {
 		$output = $case['mode'] === 'the_content'
 			? apply_filters( 'the_content', $case['text'] )
 			: do_shortcode( $case['text'] );
 	} catch ( Throwable $e ) {
+		// A shortcode that throws mid-render leaves its ob_start() buffer
+		// open, which would swallow the next cases' output.
+		while ( ob_get_level() > $ob_level ) {
+			ob_end_clean();
+		}
 		$output = '!!! ' . get_class( $e ) . ': ' . $e->getMessage() . ' (' . basename( $e->getFile() ) . ':' . $e->getLine() . ')';
 	}
 	$out( $case['name'], $output );

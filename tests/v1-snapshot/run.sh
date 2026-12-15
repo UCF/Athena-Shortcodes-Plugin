@@ -65,7 +65,7 @@ render() {
 render "$work/baseline" baseline
 render "$plugin_dir" current
 
-php "$plugin_dir/tests/v1-snapshot/compare.php" "$work/baseline.html" "$work/current.html" "$work" > "$work/skipped.txt"
+php "$plugin_dir/tests/v1-snapshot/compare.php" "$work/fixtures.json" "$work/baseline.html" "$work/current.html" "$work" > "$work/skipped.txt"
 cases=$(grep -c '^=== ' "$work/current.cmp" || true)
 skipped=$(grep -c . "$work/skipped.txt" || true)
 
