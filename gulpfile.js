@@ -106,14 +106,24 @@ function serverServe(done) {
 // Installation of components/dependencies
 //
 
-// Copy Athena fonts
-gulp.task('move-components-athena-fonts', () => {
+// Copy Athena v1 fonts
+gulp.task('move-components-athena-v1-fonts', () => {
+  return gulp.src(`${config.packagesPath}/ucf-athena-framework-v1/dist/fonts/**/*`)
+    .pipe(gulp.dest(config.dist.fontPath));
+});
+
+// Copy Athena v2 fonts. Their directory names don't overlap with v1's,
+// so both sets share static/fonts.
+gulp.task('move-components-athena-v2-fonts', () => {
   return gulp.src(`${config.packagesPath}/ucf-athena-framework/dist/fonts/**/*`)
     .pipe(gulp.dest(config.dist.fontPath));
 });
 
 // Run all component-related tasks
-gulp.task('components', gulp.series('move-components-athena-fonts'));
+gulp.task('components', gulp.parallel(
+  'move-components-athena-v1-fonts',
+  'move-components-athena-v2-fonts'
+));
 
 
 //
@@ -125,13 +135,21 @@ gulp.task('scss-lint-plugin', () => {
   return lintSCSS(`${config.src.scssPath}/*.scss`);
 });
 
-// Build WYSIWYG editor stylesheet
-gulp.task('scss-build-editor', () => {
+// Build WYSIWYG editor stylesheet for Athena v1 sites
+gulp.task('scss-build-editor-v1', () => {
   return buildCSS(`${config.src.scssPath}/athena-editor-styles.scss`);
 });
 
+// Build WYSIWYG editor stylesheet for Athena v2 sites
+gulp.task('scss-build-editor-v2', () => {
+  return buildCSS(`${config.src.scssPath}/athena-editor-styles-v2.scss`);
+});
+
 // All plugin css-related tasks
-gulp.task('css', gulp.series('scss-lint-plugin', 'scss-build-editor'));
+gulp.task('css', gulp.series(
+  'scss-lint-plugin',
+  gulp.parallel('scss-build-editor-v1', 'scss-build-editor-v2')
+));
 
 
 //
