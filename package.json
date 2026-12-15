@@ -1,6 +1,7 @@
 {
   "private": true,
   "devDependencies": {
+    "bootstrap": "~5.3.9",
     "browser-sync": "^2.27.9",
     "gulp": "^4.0.2",
     "gulp-autoprefixer": "^8.0.0",
@@ -13,13 +14,14 @@
     "stylelint": "^16.26.1",
     "stylelint-config-twbs-bootstrap": "^16.1.0"
   },
-  "dependencies": {
-    "ucf-athena-framework": "^1.1.3"
-  },
   "browserslist": [
     "last 2 versions"
   ],
   "engines": {
     "node": ">=22"
+  },
+  "dependencies": {
+    "ucf-athena-framework": "^2.0.0-alpha.3",
+    "ucf-athena-framework-v1": "npm:ucf-athena-framework@^1.1.3"
   }
 }
