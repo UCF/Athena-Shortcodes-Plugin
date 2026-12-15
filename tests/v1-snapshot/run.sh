@@ -50,10 +50,20 @@ git -C "$plugin_dir" worktree add --detach --quiet "$work/baseline" "$baseline"
 
 wp_run eval-file "$plugin_dir/tests/v1-snapshot/fixtures.php" "$work/fixtures.json"
 
-wp_run --skip-plugins="$slug" eval-file "$plugin_dir/tests/v1-snapshot/render.php" \
-	"$work/baseline" "$work/fixtures.json" > "$work/baseline.html" 2> "$work/baseline.log"
-wp_run --skip-plugins="$slug" eval-file "$plugin_dir/tests/v1-snapshot/render.php" \
-	"$plugin_dir" "$work/fixtures.json" > "$work/current.html" 2> "$work/current.log"
+# Renders the fixture with the copy of the plugin in $1, writing the output
+# to $work/$2.html. On failure, prints WP-CLI's errors before exiting.
+render() {
+	if ! wp_run --skip-plugins="$slug" eval-file "$plugin_dir/tests/v1-snapshot/render.php" \
+		"$1" "$work/fixtures.json" > "$work/$2.html" 2> "$work/$2.log"; then
+		echo "v1 snapshot: rendering with $2 failed:" >&2
+		cat "$work/$2.log" >&2
+		tail -n 20 "$work/$2.html" >&2
+		exit 1
+	fi
+}
+
+render "$work/baseline" baseline
+render "$plugin_dir" current
 
 cases=$(grep -c '^=== ' "$work/current.html" || true)
 
