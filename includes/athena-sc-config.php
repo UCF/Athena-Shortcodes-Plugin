@@ -13,7 +13,8 @@ if ( ! class_exists( 'ATHENA_SC_Plugin_Option' ) ) {
 			$field_desc      = null,
 			$field_type      = 'text',
 			$field_options   = null,
-			$field_options_section = 'athena_sc_settings_general';
+			$field_options_section = 'athena_sc_settings_general',
+			$keep_on_deactivation = false; // when true, deactivating the plugin keeps the stored value
 
 		function __construct( $option_name, $args=array() ) {
 			$this->option_name     = $option_name;
@@ -24,6 +25,7 @@ if ( ! class_exists( 'ATHENA_SC_Plugin_Option' ) ) {
 			$this->field_type      = isset( $args['field_type'] ) ? $args['field_type'] : $this->field_type;
 			$this->field_options   = isset( $args['field_options'] ) ? $args['field_options'] : $this->field_options;
 			$this->field_options_section = isset( $args['field_options_section'] ) ? $args['field_options_section'] : $this->field_options_section;
+			$this->keep_on_deactivation = isset( $args['keep_on_deactivation'] ) ? (bool) $args['keep_on_deactivation'] : $this->keep_on_deactivation;
 		}
 
 		/**
@@ -51,8 +53,8 @@ if ( ! class_exists( 'ATHENA_SC_Config' ) ) {
 			$option_prefix = 'athena_sc_',
 			$settings_page_prefix = 'athena_sc_settings',
 			// Set by `wp athena-sc migrate run` once a site's content has been
-			// migrated to Athena v2. Not a settings-page option, so it is
-			// not deleted when the plugin is deactivated.
+			// migrated to Athena v2. Not a settings-page option, so
+			// delete_options() never touches it.
 			$migrated_option = 'athena_sc_v2_migrated';
 
 		/**
@@ -99,7 +101,10 @@ if ( ! class_exists( 'ATHENA_SC_Config' ) ) {
 										  <br>Switch to Athena v2 by running <code>wp athena-sc migrate run</code>, which
 										  updates existing content and sets this option when it finishes.",
 					'field_type'      => 'select',
-					'field_options'   => self::get_framework_versions()
+					'field_options'   => self::get_framework_versions(),
+					// Content on a v2 site has been migrated, so deactivating
+					// and reactivating the plugin must not put it back on v1.
+					'keep_on_deactivation' => true
 				) ),
 				new ATHENA_SC_Plugin_Option( self::$option_prefix . 'enable_tinymce_formatting', array(
 					'default'         => false,
@@ -200,7 +205,8 @@ if ( ! class_exists( 'ATHENA_SC_Config' ) ) {
 
 		/**
 		 * Deletes options via the WP Options API that are utilized by the
-		 * plugin.  Intended to be run on plugin uninstallation.
+		 * plugin.  Intended to be run on plugin deactivation.  Options
+		 * marked `keep_on_deactivation` are left in place.
 		 *
 		 * @author Jo Dickson
 		 * @since 0.4.0
@@ -208,6 +214,9 @@ if ( ! class_exists( 'ATHENA_SC_Config' ) ) {
 		 **/
 		public static function delete_options() {
 			foreach ( self::get_options() as $option ) {
+				if ( $option->keep_on_deactivation ) {
+					continue;
+				}
 				delete_option( $option->option_name );
 			}
 		}
