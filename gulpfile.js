@@ -59,11 +59,12 @@ function buildCSS(src, dest) {
   return gulp.src(src)
     .pipe(sass({
       loadPaths: [config.src.scssPath, config.packagesPath],
-      // Athena and Bootstrap still use `@import` and Sass's global
-      // functions. Silence only those known deprecations in dependency
-      // code; warnings from our own files still print.
+      // quietDeps hides warnings from Athena and Bootstrap. Our own files
+      // still warn, except for `@import`: silenceDeprecations applies to
+      // every file, and our entry files must `@import` Athena until it
+      // supports `@use` (Bootstrap 6).
       quietDeps: true,
-      silenceDeprecations: ['import', 'global-builtin', 'color-functions', 'if-function']
+      silenceDeprecations: ['import']
     })
       .on('error', function (error) {
         sass.logError.call(this, error);
