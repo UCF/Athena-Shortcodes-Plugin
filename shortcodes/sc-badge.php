@@ -75,9 +75,10 @@ if ( ! class_exists( 'BadgeSC' ) ) {
 			$elem       = $href ? 'a' : 'span';
 			$rel        = $atts['rel'];
 
-			// Use primary badge if the user didn't provide any classes
+			// Use primary badge if the user didn't provide any classes.
+			// Bootstrap 5 replaced .badge-primary with .text-bg-primary.
 			if ( !$atts['class'] ) {
-				$classes[] = 'badge-primary';
+				$classes[] = athena_sc_get_framework_version() === 'v2' ? 'text-bg-primary' : 'badge-primary';
 			}
 			else {
 				$classes = array_unique( array_merge( $classes, explode( ' ', $atts['class'] ) ) );
