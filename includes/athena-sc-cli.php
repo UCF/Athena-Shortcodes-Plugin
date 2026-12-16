@@ -42,6 +42,8 @@ if ( ! class_exists( 'ATHENA_SC_Migrate_Command' ) ) {
 		 *
 		 * [--network]
 		 * : Audit every site in the network. Sites without this plugin active are skipped.
+		 * If any other site's audit fails, the report is still written and the
+		 * command exits with an error naming those sites.
 		 *
 		 * [--format=<format>]
 		 * : `table` prints a summary. `csv` and `json` print one row per record and finding.
@@ -97,16 +99,51 @@ if ( ! class_exists( 'ATHENA_SC_Migrate_Command' ) ) {
 				foreach ( $sites as $site ) {
 					$this->print_summary( $site, $render );
 				}
-				return;
+
+				foreach ( array( 'Skipped' => $this->skipped, 'Failed' => $this->failed ) as $heading => $list ) {
+					if ( $list ) {
+						WP_CLI::log( '' );
+						WP_CLI::log( WP_CLI::colorize( '%Y' . $heading . '%n' ) );
+						foreach ( $list as $url => $error ) {
+							WP_CLI::log( sprintf( '%s: %s', $url, $error ) );
+						}
+					}
+				}
+			} else {
+				$rows = array();
+				foreach ( $sites as $site ) {
+					$rows = array_merge( $rows, $site['rows'] );
+				}
+
+				\WP_CLI\Utils\format_items( $format, $rows, self::FIELDS );
 			}
 
-			$rows = array();
-			foreach ( $sites as $site ) {
-				$rows = array_merge( $rows, $site['rows'] );
+			// Fail after the report is written, so a partial report is
+			// still usable but can't be mistaken for a complete one.
+			if ( $this->failed ) {
+				WP_CLI::error( sprintf(
+					'%d %s could not be audited, so this report is incomplete: %s',
+					count( $this->failed ),
+					count( $this->failed ) === 1 ? 'site' : 'sites',
+					implode( ', ', array_keys( $this->failed ) )
+				) );
 			}
-
-			\WP_CLI\Utils\format_items( $format, $rows, self::FIELDS );
 		}
+
+		/**
+		 * Sites the network audit skipped because this plugin isn't active
+		 * there, keyed by URL.
+		 *
+		 * @var array
+		 */
+		private $skipped = array();
+
+		/**
+		 * Sites whose audit failed, keyed by URL, with the error.
+		 *
+		 * @var array
+		 */
+		private $failed = array();
 
 		/**
 		 * Audits each site in its own process, so that each one loads its
@@ -139,12 +176,29 @@ if ( ! class_exists( 'ATHENA_SC_Migrate_Command' ) ) {
 				$json = preg_match( '/^\[.*$/ms', $result->stdout, $m ) ? $m[0] : $result->stdout;
 				$data = json_decode( $json, true );
 
+				$lines = array_values( array_filter( array_map( 'trim', explode( "\n", $result->stderr ) ) ) );
+
 				if ( $result->return_code !== 0 || ! is_array( $data ) ) {
-					// The last line of stderr is the error itself, such as
-					// "'athena-sc' is not a registered wp command".
-					$lines = array_filter( array_map( 'trim', explode( "\n", $result->stderr ) ) );
-					WP_CLI::warning( sprintf( 'Skipped %s: %s', $url, $lines ? preg_replace( '/^Error: /', '', end( $lines ) ) : 'no report returned' ) );
+					$error = self::child_error( $lines, $result->return_code );
+
+					// The only expected failures: the plugin isn't active on
+					// this site, or the site runs a WordPress older than 6.2.
+					if ( strpos( $error, 'is not a registered wp command' ) !== false || strpos( $error, 'needs WordPress 6.2' ) !== false ) {
+						$this->skipped[ $url ] = $error;
+						WP_CLI::warning( sprintf( 'Skipped %s: %s', $url, $error ) );
+					} else {
+						$this->failed[ $url ] = $error;
+						WP_CLI::warning( sprintf( 'Failed %s: %s', $url, $error ) );
+					}
 					continue;
+				}
+
+				// Pass on the site's own warnings, such as posts that
+				// couldn't be rendered.
+				foreach ( $lines as $line ) {
+					if ( strpos( $line, 'Warning: ' ) === 0 ) {
+						WP_CLI::warning( $url . ': ' . substr( $line, strlen( 'Warning: ' ) ) );
+					}
 				}
 
 				$results[] = array(
@@ -155,6 +209,36 @@ if ( ! class_exists( 'ATHENA_SC_Migrate_Command' ) ) {
 			}
 
 			return $results;
+		}
+
+		/**
+		 * Picks the error out of a child process's stderr.
+		 *
+		 * WP-CLI prints "Error: ..." last; a PHP fatal prints "PHP Fatal
+		 * error: ..." and may be followed by a stack trace.
+		 *
+		 * @param array $lines The child's non-empty stderr lines.
+		 * @param int   $code  The child's exit code.
+		 * @return string
+		 */
+		private static function child_error( $lines, $code ) {
+			foreach ( array_reverse( $lines ) as $line ) {
+				if ( strpos( $line, 'Error: ' ) === 0 ) {
+					return substr( $line, strlen( 'Error: ' ) );
+				}
+			}
+
+			foreach ( $lines as $line ) {
+				if ( stripos( $line, 'Fatal error' ) !== false ) {
+					return $line;
+				}
+			}
+
+			if ( $lines ) {
+				return end( $lines );
+			}
+
+			return $code !== 0 ? sprintf( 'exited with code %d and no error message', $code ) : 'no report returned';
 		}
 
 		/**
