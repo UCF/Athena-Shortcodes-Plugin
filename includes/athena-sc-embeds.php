@@ -53,8 +53,9 @@ if ( ! class_exists( 'ATHENA_SC_Embed_Config' ) ) {
 		 * so embeds cached before the framework option changed still carry
 		 * the other version's wrapper. This hook runs on every render,
 		 * cached or not, so those embeds are corrected without flushing
-		 * the oEmbed cache. Only the exact wrapper this plugin writes is
-		 * replaced.
+		 * the oEmbed cache. Only a wrapper directly inside this plugin's
+		 * outer embed div is replaced, so a provider's own markup is
+		 * left alone even when it uses the same classes.
 		 *
 		 * Intended for use on the `embed_oembed_html` hook.
 		 *
@@ -67,11 +68,12 @@ if ( ! class_exists( 'ATHENA_SC_Embed_Config' ) ) {
 				return $html;
 			}
 
+			$outer    = '<div class="embed oembed oembed-video d-flex flex-column align-items-center">';
 			$wrappers = array(
-				'<div class="embed-responsive embed-responsive-16by9">',
-				'<div class="ratio ratio-16x9">',
+				$outer . '<div class="embed-responsive embed-responsive-16by9">',
+				$outer . '<div class="ratio ratio-16x9">',
 			);
-			$current  = '<div class="' . self::responsive_wrapper_class() . '">';
+			$current  = $outer . '<div class="' . self::responsive_wrapper_class() . '">';
 
 			return str_replace( $wrappers, $current, $html );
 		}
