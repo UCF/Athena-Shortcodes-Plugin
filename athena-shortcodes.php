@@ -6,7 +6,7 @@ Author: UCF Web Communications
 Description: Provides shortcodes for use with the Athena-Framework.
 GitHub Plugin URI: https://github.com/UCF/Athena-Shortcodes-Plugin/
 Tags: athena-framework,shortcodes
-Requires PHP: 7.0
+Requires PHP: 7.4
 */
 if ( ! defined( 'WPINC' ) ) {
 	die;

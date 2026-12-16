@@ -4,7 +4,7 @@ Tags: athena-framework, shortcodes
 Requires at least: 4.5.3
 Tested up to: 6.1
 Stable tag: 0.7.12
-Requires PHP: 7.0
+Requires PHP: 7.4
 License: GPLv3 or later
 License URI: http://www.gnu.org/copyleft/gpl-3.0.html
 
