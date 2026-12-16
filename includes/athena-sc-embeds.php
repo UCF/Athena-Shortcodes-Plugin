@@ -26,10 +26,54 @@ if ( ! class_exists( 'ATHENA_SC_Embed_Config' ) ) {
 			}
 
 			if ( $data->type === 'video' ) {
-				$html = '<div class="embed-responsive embed-responsive-16by9">' . $html . '</div>';
+				$html = '<div class="' . self::responsive_wrapper_class() . '">' . $html . '</div>';
 			}
 
 			return '<div class="embed oembed ' . $oembed_class . ' d-flex flex-column align-items-center">' . $html . '</div>';
+		}
+
+		/**
+		 * Returns the class list of the responsive wrapper placed
+		 * around oEmbed videos for the selected Athena version.
+		 *
+		 * @since 1.0.0
+		 * @return string
+		 */
+		private static function responsive_wrapper_class() {
+			return athena_sc_get_framework_version() === 'v2'
+				? 'ratio ratio-16x9'
+				: 'embed-responsive embed-responsive-16by9';
+		}
+
+		/**
+		 * Rewrites the responsive wrapper in oEmbed HTML to match the
+		 * selected Athena version.
+		 *
+		 * WordPress caches the output of `oembed_dataparse` in post meta,
+		 * so embeds cached before the framework option changed still carry
+		 * the other version's wrapper. This hook runs on every render,
+		 * cached or not, so those embeds are corrected without flushing
+		 * the oEmbed cache. Only the exact wrapper this plugin writes is
+		 * replaced.
+		 *
+		 * Intended for use on the `embed_oembed_html` hook.
+		 *
+		 * @since 1.0.0
+		 * @param string|false $html The cached or fetched oEmbed HTML.
+		 * @return string|false
+		 */
+		public static function update_responsive_wrapper( $html ) {
+			if ( ! is_string( $html ) ) {
+				return $html;
+			}
+
+			$wrappers = array(
+				'<div class="embed-responsive embed-responsive-16by9">',
+				'<div class="ratio ratio-16x9">',
+			);
+			$current  = '<div class="' . self::responsive_wrapper_class() . '">';
+
+			return str_replace( $wrappers, $current, $html );
 		}
 
 		/**

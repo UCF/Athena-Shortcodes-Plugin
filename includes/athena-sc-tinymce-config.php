@@ -363,10 +363,11 @@ if ( ! class_exists( 'ATHENA_SC_TinyMCE_Config' ) ) {
 		 **/
 		public static function align_wp_to_athena( $align ) {
 			$athena_align = '';
+			$is_v2        = athena_sc_get_framework_version() === 'v2';
 			switch ( $align ) {
 				case 'left':
 				case 'alignleft':
-					$athena_align = 'float-left';
+					$athena_align = $is_v2 ? 'float-start' : 'float-left';
 					break;
 				case 'center':
 				case 'aligncenter':
@@ -374,7 +375,7 @@ if ( ! class_exists( 'ATHENA_SC_TinyMCE_Config' ) ) {
 					break;
 				case 'right':
 				case 'alignright':
-					$athena_align = 'float-right';
+					$athena_align = $is_v2 ? 'float-end' : 'float-right';
 					break;
 				case 'none':
 				case 'alignnone':
@@ -426,7 +427,9 @@ if ( ! class_exists( 'ATHENA_SC_TinyMCE_Config' ) ) {
 			$html5         = current_theme_supports( 'html5', 'caption' );
 
 			// Add 'figure-img' class to inner <img> and
-			// remove any previously-added alignment classes
+			// remove any previously-added alignment classes.
+			// Both versions' float classes are removed, since
+			// content may hold either.
 			if ( preg_match( '/<img [^>]+>/', $content, $matches ) !== false ) {
 				if ( strpos( $matches[0], 'figure-img' ) === false ) {
 					$image_filtered = str_replace( "class='", "class='figure-img ", str_replace( 'class="', 'class="figure-img ', $matches[0] ) );
@@ -434,6 +437,8 @@ if ( ! class_exists( 'ATHENA_SC_TinyMCE_Config' ) ) {
 						array(
 							'float-left',
 							'float-right',
+							'float-start',
+							'float-end',
 							'mx-auto d-block',
 							'alignleft',
 							'alignright',
@@ -475,17 +480,24 @@ if ( ! class_exists( 'ATHENA_SC_TinyMCE_Config' ) ) {
 		 * @return void
 		 */
 		public static function get_alignment_styles() {
+			// On v2, the v2 float classes are listed alongside the v1
+			// ones, as in the v2 editor stylesheet, since content that
+			// has not been migrated still holds the v1 classes.
+			$is_v2 = athena_sc_get_framework_version() === 'v2';
 			ob_start();
 		?>
 		<style>
 		.alignleft,
-		.alignleft.float-right,
+		<?php if ( $is_v2 ) : ?>.alignleft.float-end,
+		<?php endif; ?>.alignleft.float-right,
 		.alignleft.mx-auto.d-block {
 			float: left !important;
 		}
 
 		.aligncenter,
-		.aligncenter.float-left,
+		<?php if ( $is_v2 ) : ?>.aligncenter.float-start,
+		.aligncenter.float-end,
+		<?php endif; ?>.aligncenter.float-left,
 		.aligncenter.float-right {
 			display: block;
 			float: none !important;
@@ -494,13 +506,16 @@ if ( ! class_exists( 'ATHENA_SC_TinyMCE_Config' ) ) {
 		}
 
 		.alignright,
-		.alignright.float-left,
+		<?php if ( $is_v2 ) : ?>.alignright.float-start,
+		<?php endif; ?>.alignright.float-left,
 		.alignright.mx-auto.d-block {
 			float: right !important;
 		}
 
 		.alignnone,
-		.alignnone.float-left,
+		<?php if ( $is_v2 ) : ?>.alignnone.float-start,
+		.alignnone.float-end,
+		<?php endif; ?>.alignnone.float-left,
 		.alignnone.mx-auto.d-block,
 		.alignnone.float-right {
 			display: inline-block !important;
