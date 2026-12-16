@@ -75,7 +75,7 @@ if ( ! class_exists( 'CloseSC' ) ) {
 			<button class="<?php echo implode( ' ', $classes ); ?>"
 			<?php if ( $id ) { echo 'id="' . $id . '"'; } ?>
 			<?php if ( $styles ) { echo 'style="' . $styles . '"'; } ?>
-			<?php if ( $dismiss ) { echo 'data-dismiss="' . $dismiss . '"'; } ?>
+			<?php if ( $dismiss ) { echo athena_sc_data_attribute( 'dismiss' ) . '="' . $dismiss . '"'; } ?>
 			type="button" aria-label="Close">
 				<span aria-hidden="true">&times;</span>
 			</button>

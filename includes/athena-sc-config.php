@@ -512,6 +512,23 @@ if ( ! function_exists( 'athena_sc_is_site_migrated' ) ) {
 	}
 }
 
+if ( ! function_exists( 'athena_sc_data_attribute' ) ) {
+	/**
+	 * Returns the name of a Bootstrap data attribute for the active
+	 * framework version: `data-toggle` on v1, `data-bs-toggle` on v2.
+	 * Bootstrap 5, which Athena v2 uses, only reads the `data-bs-` names.
+	 *
+	 * @since 1.0.0
+	 * @param string $name Attribute name without a prefix, e.g. 'toggle'
+	 * @return string Full attribute name
+	 **/
+	function athena_sc_data_attribute( $name ) {
+		$prefix = athena_sc_get_framework_version() === 'v2' ? 'data-bs-' : 'data-';
+
+		return $prefix . $name;
+	}
+}
+
 if ( ! function_exists( 'athena_sc_get_editor_stylesheet_url' ) ) {
 	/**
 	 * Returns the URL of the editor stylesheet for the active

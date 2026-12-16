@@ -712,7 +712,7 @@ if ( ! class_exists( 'CardLinkSC' ) ) {
 
 			// Get any data-attributes, if applicable
 			if ( $atts['data_toggle'] && array_key_exists( $atts['data_toggle'], $this->data_toggle_options() ) ) {
-				$attributes[] = 'data-toggle="' . $atts['data_toggle'] . '"';
+				$attributes[] = athena_sc_data_attribute( 'toggle' ) . '="' . $atts['data_toggle'] . '"';
 			}
 
 			// Set the button's "role" attribute if it has no href value (we

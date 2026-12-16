@@ -470,13 +470,13 @@ if ( ! class_exists( 'ModalToggleSC' ) ) {
 
 			$id         = $atts['id'];
 			$styles     = $atts['style'];
-			$attributes = array( 'data-toggle="modal"' );
+			$attributes = array( athena_sc_data_attribute( 'toggle' ) . '="modal"' );
 			$classes    = $atts['class'] ?: false;
 			$elem       = in_array( $atts['element_type'], $this->element_type_options() ) ? $atts['element_type'] : $this->defaults( 'element_type' );
 
 			// Get applicable attributes
 			if ( $atts['target'] ) {
-				$attributes[] = 'data-target="' . $atts['target'] . '"';
+				$attributes[] = athena_sc_data_attribute( 'target' ) . '="' . $atts['target'] . '"';
 			}
 
 			// Set the toggle's "role" attribute if it is a link.
