@@ -138,6 +138,11 @@ if ( ! function_exists( 'athena_sc_responsive_videos_init' ) ) {
 			// Enable responsive videos added using the [video] shortcode.
 			add_filter( 'wp_video_shortcode', array( 'ATHENA_SC_Embed_Config', 'enable_responsive_videos' ), 10, 5 );
 		}
+
+		// Correct the wrapper in embeds cached under the other framework
+		// version. Registered even with responsive embeds off, since embeds
+		// cached while the setting was on keep their wrapper.
+		add_filter( 'embed_oembed_html', array( 'ATHENA_SC_Embed_Config', 'update_responsive_wrapper' ), 10, 1 );
 	}
 
 	add_action( 'init', 'athena_sc_responsive_videos_init' );
