@@ -201,9 +201,12 @@ if ( ! class_exists( 'NavItemSC' ) ) {
 
 				if ( count( $child_nodes ) > 0 ) {
 					$node = $child_nodes->item(0);
-					$data_toggle = $node->getAttribute('data-toggle');
 
-					if ( $data_toggle ) {
+					// libxml before 2.15 wraps leading text in a <p>, which
+					// never has data-toggle. 2.15 and later leave it as a
+					// text node, which has no attributes at all. Treat both
+					// the same way.
+					if ( $node instanceof DOMElement && $node->getAttribute('data-toggle') ) {
 						$has_child_data_toggle = true;
 					}
 				}

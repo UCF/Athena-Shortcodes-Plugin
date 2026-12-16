@@ -5,7 +5,8 @@
  *   php compare.php <fixtures.json> <baseline.html> <current.html> <out-dir>
  *
  * Fails if either render is missing a fixture case or repeats one, so a
- * case can't silently drop out of the comparison. Otherwise writes
+ * case can't silently drop out of the comparison, or if any case throws
+ * in the current render. Otherwise writes
  * baseline.cmp and current.cmp to <out-dir>. A case that threw one of the
  * known errors below under the baseline is left out of both, because the
  * baseline has no output for it to match, and is printed to STDOUT. Any
@@ -19,10 +20,10 @@
  * throws them, so a run that skips nothing still passes.
  */
 const ATHENA_SC_KNOWN_BASELINE_ERRORS = array(
-	// On newer libxml versions, [nav-item] content that starts with text
+	// On libxml 2.15 and later, [nav-item] content that starts with text
 	// becomes a DOMText node, and 0.7.12's lookahead calls getAttribute()
-	// on it. The baseline will always throw this; #118 fixes it in the
-	// current code.
+	// on it. The baseline will always throw this. The current code no
+	// longer does, and the check below makes sure it never throws.
 	'Error: Call to undefined method DOMText::getAttribute() (sc-nav.php:204)',
 );
 
@@ -65,6 +66,19 @@ foreach ( array( $baseline_file => $baseline, $current_file => $current ) as $fi
 }
 if ( array_keys( $baseline ) !== array_keys( $current ) ) {
 	fwrite( STDERR, "The two renders have different cases or a different order.\n" );
+	exit( 1 );
+}
+
+// The current render must never throw, including in cases the baseline
+// skips, where there's no baseline output to diff against.
+$thrown = array();
+foreach ( $current as $name => $output ) {
+	if ( strpos( $output, '!!! ' ) === 0 ) {
+		$thrown[] = "  $name: " . rtrim( $output );
+	}
+}
+if ( $thrown ) {
+	fwrite( STDERR, count( $thrown ) . " cases throw an error in the working tree:\n" . implode( "\n", $thrown ) . "\n" );
 	exit( 1 );
 }
 
