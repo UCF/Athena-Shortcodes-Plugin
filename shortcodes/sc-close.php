@@ -70,6 +70,12 @@ if ( ! class_exists( 'CloseSC' ) ) {
 			$styles     = $atts['style'];
 			$dismiss    = array_key_exists( $atts['data_dismiss'], $this->data_dismiss_options() ) ? $atts['data_dismiss'] : false;
 
+			// Bootstrap 5 replaced .close and its &times; with .btn-close,
+			// which draws the icon in CSS.
+			if ( athena_sc_get_framework_version() === 'v2' ) {
+				return $this->v2_markup( $classes, $id, $styles, $dismiss );
+			}
+
 			ob_start();
 		?>
 			<button class="<?php echo implode( ' ', $classes ); ?>"
@@ -81,6 +87,31 @@ if ( ! class_exists( 'CloseSC' ) ) {
 			</button>
 		<?php
 			return ob_get_clean();
+		}
+
+		/**
+		 * Returns the Athena v2 close button: .btn-close in place of
+		 * .close, with no &times; inside.
+		 *
+		 * @since 1.0.0
+		 **/
+		private function v2_markup( $classes, $id, $styles, $dismiss ) {
+			$classes[0] = 'btn-close';
+			$classes    = array_unique( $classes );
+
+			$attributes = array( 'type="button"', 'class="' . implode( ' ', $classes ) . '"' );
+			if ( $id ) {
+				$attributes[] = 'id="' . $id . '"';
+			}
+			if ( $styles ) {
+				$attributes[] = 'style="' . $styles . '"';
+			}
+			if ( $dismiss ) {
+				$attributes[] = athena_sc_data_attribute( 'dismiss' ) . '="' . $dismiss . '"';
+			}
+			$attributes[] = 'aria-label="Close"';
+
+			return '<button ' . implode( ' ', $attributes ) . '></button>';
 		}
 	}
 }

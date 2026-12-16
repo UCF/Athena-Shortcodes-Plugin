@@ -198,6 +198,13 @@ if ( ! class_exists( 'MediaBackgroundContainerSC' ) ) {
 
 			$id         = $atts['id'];
 			$object_fit = array_key_exists( $atts['object_fit'], $this->object_fit_options() ) ? $atts['object_fit'] : $this->defaults( 'object_fit' );
+
+			// Athena v2 uses Bootstrap's .object-fit-scale for scale-down.
+			// The stored option value stays the same, so existing content
+			// keeps working.
+			if ( $object_fit === 'object-fit-scale-down' && athena_sc_get_framework_version() === 'v2' ) {
+				$object_fit = 'object-fit-scale';
+			}
 			$styles     = trim( $atts['style'] );
 			$classes    = array( 'media-background', $object_fit );
 			$object_pos = $atts['object_position'];

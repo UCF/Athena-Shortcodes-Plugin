@@ -55,7 +55,8 @@ if ( ! class_exists( 'RowSC' ) ) {
 
 			$classes = array( 'row' );
 			if ( $atts['no_gutters'] && filter_var( $atts['no_gutters'], FILTER_VALIDATE_BOOLEAN ) ) {
-				$classes[] = 'no-gutters';
+				// Bootstrap 5 replaced .no-gutters with the .g-0 utility.
+				$classes[] = athena_sc_get_framework_version() === 'v2' ? 'g-0' : 'no-gutters';
 			}
 			if ( $atts['class'] ) {
 				$classes[] = $atts['class'];

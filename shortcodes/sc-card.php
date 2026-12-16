@@ -343,7 +343,8 @@ if ( ! class_exists( 'CardBlockSC' ) ) {
 		public function callback( $atts, $content='' ) {
 			$atts = shortcode_atts( $this->defaults(), $atts );
 
-			$classes = array( 'card-block' );
+			// Bootstrap 4 renamed .card-block to .card-body.
+			$classes = array( athena_sc_get_framework_version() === 'v2' ? 'card-body' : 'card-block' );
 			if ( $atts['class'] ) {
 				$classes = array_unique( array_merge( $classes, explode( ' ', $atts['class'] ) ) );
 			}
