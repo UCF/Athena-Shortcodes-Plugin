@@ -206,8 +206,13 @@ if ( ! class_exists( 'NavItemSC' ) ) {
 					// never has data-toggle. 2.15 and later leave it as a
 					// text node, which has no attributes at all. Treat both
 					// the same way.
-					if ( $node instanceof DOMElement && $node->getAttribute('data-toggle') ) {
-						$has_child_data_toggle = true;
+					if ( $node instanceof DOMElement ) {
+						// On v2, [nav-link] outputs data-bs-toggle, but
+						// content that hasn't been migrated may still use
+						// data-toggle, so check both. On v1, only
+						// data-toggle counts, as in 0.7.12.
+						$has_child_data_toggle = $node->getAttribute( 'data-toggle' )
+							|| ( athena_sc_get_framework_version() === 'v2' && $node->getAttribute( 'data-bs-toggle' ) );
 					}
 				}
 
@@ -326,7 +331,7 @@ if ( ! class_exists( 'NavLinkSC' ) ) {
 
 			// Get any data-attributes, if applicable
 			if ( $atts['data_toggle'] && array_key_exists( $atts['data_toggle'], $this->data_toggle_options() ) ) {
-				$attributes[] = 'data-toggle="' . $atts['data_toggle'] . '"';
+				$attributes[] = athena_sc_data_attribute( 'toggle' ) . '="' . $atts['data_toggle'] . '"';
 			}
 
 			// Set the link's "role" attribute

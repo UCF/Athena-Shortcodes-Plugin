@@ -95,7 +95,7 @@ if ( ! class_exists( 'CollapseSC' ) ) {
 
 			// Add applicable attributes
 			if ( $parent ) {
-				$attributes[] = 'data-parent="' . $parent . '"';
+				$attributes[] = athena_sc_data_attribute( 'parent' ) . '="' . $parent . '"';
 				$attributes[] = 'role="' . $role . '"';
 			}
 
@@ -289,7 +289,7 @@ if ( ! class_exists( 'CollapseToggleSC' ) ) {
 
 			$id         = $atts['id'];
 			$styles     = $atts['style'];
-			$attributes = array( 'data-toggle="collapse"' );
+			$attributes = array( athena_sc_data_attribute( 'toggle' ) . '="collapse"' );
 			$classes    = $atts['class'] ?: false;
 			$elem       = array_key_exists( $atts['element_type'], $this->element_type_options() ) ? $atts['element_type'] : $this->defaults( 'element_type' );
 			$expanded   = $atts['is_expanded'] ?: $this->defaults( 'is_expanded' );
@@ -297,7 +297,7 @@ if ( ! class_exists( 'CollapseToggleSC' ) ) {
 
 			// Get applicable attributes
 			if ( $atts['target'] ) {
-				$attributes[] = 'data-target="' . $atts['target'] . '"';
+				$attributes[] = athena_sc_data_attribute( 'target' ) . '="' . $atts['target'] . '"';
 
 				// If an element ID is provided as the target, set the
 				// aria-controls attribute.
