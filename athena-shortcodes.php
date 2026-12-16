@@ -6,6 +6,7 @@ Author: UCF Web Communications
 Description: Provides shortcodes for use with the Athena-Framework.
 GitHub Plugin URI: https://github.com/UCF/Athena-Shortcodes-Plugin/
 Tags: athena-framework,shortcodes
+Requires PHP: 7.4
 */
 if ( ! defined( 'WPINC' ) ) {
 	die;
@@ -43,6 +44,12 @@ include_once ATHENA_SC__PLUGIN_DIR . 'includes/athena-sc-config.php';
 include_once ATHENA_SC__PLUGIN_DIR . 'includes/athena-sc-shortcode-config.php';
 include_once ATHENA_SC__PLUGIN_DIR . 'includes/athena-sc-tinymce-config.php';
 include_once ATHENA_SC__PLUGIN_DIR . 'includes/athena-sc-embeds.php';
+
+if ( defined( 'WP_CLI' ) && WP_CLI ) {
+	include_once ATHENA_SC__PLUGIN_DIR . 'includes/athena-sc-migrate-rules.php';
+	include_once ATHENA_SC__PLUGIN_DIR . 'includes/athena-sc-migrate-audit.php';
+	include_once ATHENA_SC__PLUGIN_DIR . 'includes/athena-sc-cli.php';
+}
 
 
 if ( ! function_exists( 'athena_sc_plugin_activated' ) ) {
