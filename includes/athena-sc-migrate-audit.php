@@ -270,7 +270,8 @@ if ( ! class_exists( 'ATHENA_SC_Migrate_Audit' ) ) {
 			$rows = $wpdb->get_results(
 				"SELECT m.post_id, m.meta_value, p.post_title FROM {$wpdb->postmeta} m
 				INNER JOIN {$wpdb->posts} p ON p.ID = m.post_id
-				WHERE m.meta_key = '_menu_item_classes' AND p.post_type = 'nav_menu_item'"
+				WHERE m.meta_key = '_menu_item_classes' AND p.post_type = 'nav_menu_item'
+				AND p.post_status NOT IN ( 'auto-draft', 'trash' )"
 			);
 
 			foreach ( $rows as $row ) {

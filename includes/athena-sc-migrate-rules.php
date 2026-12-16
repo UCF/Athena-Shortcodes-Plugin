@@ -160,27 +160,24 @@ if ( ! class_exists( 'ATHENA_SC_Migrate_Rules' ) ) {
 		);
 
 		/**
-		 * `data-toggle` values that belong to Bootstrap. Other
-		 * scripts (lightboxes, for example) use data-toggle too.
+		 * The data- attributes each Bootstrap component reads from its
+		 * toggle, keyed by `data-toggle` value. Other scripts (lightboxes,
+		 * for example) use data-toggle too, and an attribute is only
+		 * renamed when the component on that element reads it, so any
+		 * other script reading the same attribute keeps working.
 		 *
 		 * @var array
 		 */
-		private static $toggle_values = array(
-			'collapse', 'modal', 'dropdown', 'tab', 'pill', 'button',
-			'buttons', 'tooltip', 'popover',
-		);
-
-		/**
-		 * The data- attributes Athena v2's compatibility shim copies
-		 * to data-bs-*, and so the ones `run` renames.
-		 *
-		 * @var array
-		 */
-		private static $data_attributes = array(
-			'toggle', 'target', 'dismiss', 'parent', 'spy', 'offset', 'placement',
-			'content', 'trigger', 'html', 'container', 'delay', 'animation',
-			'backdrop', 'keyboard', 'focus', 'selector', 'boundary', 'reference',
-			'display', 'title',
+		private static $toggle_attributes = array(
+			'collapse' => array( 'toggle', 'target' ),
+			'modal'    => array( 'toggle', 'target', 'backdrop', 'keyboard', 'focus' ),
+			'dropdown' => array( 'toggle', 'offset', 'boundary', 'reference', 'display' ),
+			'tab'      => array( 'toggle', 'target' ),
+			'pill'     => array( 'toggle', 'target' ),
+			'button'   => array( 'toggle' ),
+			'buttons'  => array( 'toggle' ),
+			'tooltip'  => array( 'toggle', 'placement', 'title', 'trigger', 'html', 'container', 'delay', 'animation', 'selector', 'offset', 'boundary' ),
+			'popover'  => array( 'toggle', 'placement', 'title', 'content', 'trigger', 'html', 'container', 'delay', 'animation', 'selector', 'offset', 'boundary' ),
 		);
 
 		/**
@@ -323,25 +320,34 @@ if ( ! class_exists( 'ATHENA_SC_Migrate_Rules' ) ) {
 				return isset( $attributes[ $name ] ) && is_string( $attributes[ $name ] ) ? strtolower( trim( $attributes[ $name ] ) ) : '';
 			};
 
-			$is_toggle    = in_array( $value( 'toggle' ), self::$toggle_values, true );
-			$is_bootstrap = $is_toggle
-				|| in_array( $value( 'dismiss' ), array( 'alert', 'modal' ), true )
-				|| $value( 'spy' ) === 'scroll'
-				|| ( isset( $attributes['parent'] ) && in_array( 'collapse', $classes, true ) );
+			$toggle = $value( 'toggle' );
+			$names  = isset( self::$toggle_attributes[ $toggle ] ) ? self::$toggle_attributes[ $toggle ] : array();
 
-			if ( ! $is_bootstrap ) {
-				return $findings;
+			if ( in_array( $value( 'dismiss' ), array( 'alert', 'modal' ), true ) ) {
+				$names[] = 'dismiss';
 			}
 
-			foreach ( self::$data_attributes as $name ) {
-				if ( ! array_key_exists( $name, $attributes ) || array_key_exists( 'bs-' . $name, $attributes ) ) {
-					continue;
-				}
+			if ( $value( 'spy' ) === 'scroll' ) {
+				$names = array_merge( $names, array( 'spy', 'target', 'offset' ) );
+			}
 
-				// v1 put data-parent on the toggle. Bootstrap 5 reads it
-				// from the .collapse element, so it has to move.
-				if ( $name === 'parent' && $is_toggle ) {
-					$findings[] = array( 'kind' => 'attribute', 'item' => 'data-parent' ) + self::rule( self::MANUAL, null, 'Move to the .collapse element as data-bs-parent' );
+			// Options set on the component itself rather than its toggle.
+			if ( in_array( 'collapse', $classes, true ) ) {
+				$names[] = 'parent';
+			}
+
+			if ( in_array( 'modal', $classes, true ) ) {
+				$names = array_merge( $names, array( 'backdrop', 'keyboard', 'focus' ) );
+			}
+
+			// v1 put data-parent on the toggle. Bootstrap 5 reads it
+			// from the .collapse element, so it has to move.
+			if ( $toggle === 'collapse' && isset( $attributes['parent'] ) && ! isset( $attributes['bs-parent'] ) ) {
+				$findings[] = array( 'kind' => 'attribute', 'item' => 'data-parent' ) + self::rule( self::MANUAL, null, 'Move to the .collapse element as data-bs-parent' );
+			}
+
+			foreach ( array_unique( $names ) as $name ) {
+				if ( ! array_key_exists( $name, $attributes ) || array_key_exists( 'bs-' . $name, $attributes ) ) {
 					continue;
 				}
 
