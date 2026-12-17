@@ -22,7 +22,9 @@ if ( ! class_exists( 'ATHENA_SC_Migrate_Command' ) ) {
 		 *
 		 * - rename: `wp athena-sc migrate run` will rewrite it.
 		 * - manual: no exact v2 equivalent, or the markup needs restructuring.
-		 * - brand: a retired brand class, reported until a mapping is approved.
+		 * - brand: a retired brand class with no v2 equivalent. The rest are
+		 *   renames, mapped to the brand-conforming class Athena v2's
+		 *   compatibility layer shows them as.
 		 * - v2-only: a Bootstrap 5 class Athena v1 never had, which starts working under v2.
 		 * - review: Additional CSS, Page Assets files, block markup and feed
 		 *   content, which a person should check.
