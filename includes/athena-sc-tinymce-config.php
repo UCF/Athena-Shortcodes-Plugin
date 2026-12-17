@@ -286,7 +286,110 @@ if ( ! class_exists( 'ATHENA_SC_TinyMCE_Config' ) ) {
 				) ),
 			);
 
+			if ( athena_sc_get_framework_version() === 'v2' ) {
+				$new_style_formats = self::to_v2_style_formats( $new_style_formats );
+			}
+
 			return json_encode( array_merge( $style_formats, $new_style_formats ) );
+		}
+
+		/**
+		 * Classes the v2 menu leaves out: ones whose v2 rename another
+		 * group already offers, and ones neither framework styles.
+		 *
+		 * @var array
+		 */
+		private static $v2_menu_drop = array(
+			'blockquote-reverse',   // → .text-end, under Text Alignment
+			'text-transform-unset', // no rule in v1 or v2; see $v2_menu_add
+		);
+
+		/**
+		 * Classes the v2 menu adds to a group, keyed by group title.
+		 *
+		 * @var array
+		 */
+		private static $v2_menu_add = array(
+			// v1's .hidden-*-down has no one-class v2 equivalent; these
+			// let editors pair .d-none with a breakpoint to show again.
+			'Responsive Display Utilities' => array(
+				'd-block',
+				'd-sm-block',
+				'd-md-block',
+				'd-lg-block',
+				'd-xl-block',
+			),
+			'Text Transform' => array(
+				'text-transform-none',
+			),
+		);
+
+		/**
+		 * Rewrites the v1 style formats for a v2 site, using the same
+		 * rules as `wp athena-sc migrate run`: renamed classes become
+		 * their v2 class, and classes v2 removed or that need a manual
+		 * change are dropped.
+		 *
+		 * @since 1.0.0
+		 * @param array $groups Style format groups from get_format().
+		 * @return array
+		 */
+		public static function to_v2_style_formats( $groups ) {
+			$retval = array();
+
+			foreach ( $groups as $group ) {
+				$items = array();
+				$index = array(); // classes => position in $items
+
+				foreach ( $group['items'] as $item ) {
+					$from = $item['classes'];
+					if ( in_array( $from, self::$v2_menu_drop, true ) ) {
+						continue;
+					}
+
+					$rule = ATHENA_SC_Migrate_Rules::classify_class( $from );
+					if ( $rule && $rule['category'] !== ATHENA_SC_Migrate_Rules::V2_ONLY ) {
+						if ( $rule['category'] !== ATHENA_SC_Migrate_Rules::RENAME || $rule['to'] === '' ) {
+							continue;
+						}
+						$item['classes'] = $rule['to'];
+						if ( $item['title'] === $from ) {
+							$item['title'] = $rule['to'];
+						}
+					}
+
+					// Two v1 classes can share a v2 class (.table-inverse
+					// and .thead-inverse are both .table-dark): keep one
+					// entry that applies to either element.
+					$to = $item['classes'];
+					if ( isset( $index[ $to ] ) ) {
+						$kept = &$items[ $index[ $to ] ];
+						if ( isset( $kept['selector'], $item['selector'] ) ) {
+							$kept['selector'] = implode( ',', array_unique( array_merge(
+								explode( ',', $kept['selector'] ),
+								explode( ',', $item['selector'] )
+							) ) );
+						} else {
+							unset( $kept['selector'] );
+						}
+						unset( $kept );
+						continue;
+					}
+
+					$index[ $to ] = count( $items );
+					$items[]      = $item;
+				}
+
+				if ( isset( self::$v2_menu_add[ $group['title'] ] ) ) {
+					$items = array_merge( $items, self::get_format_options( self::$v2_menu_add[ $group['title'] ] ) );
+				}
+
+				if ( $items ) {
+					$retval[] = array( 'title' => $group['title'], 'items' => $items );
+				}
+			}
+
+			return $retval;
 		}
 
 		public static function get_init_instance_callback() {
