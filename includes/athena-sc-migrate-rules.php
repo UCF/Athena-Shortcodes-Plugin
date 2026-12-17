@@ -147,6 +147,7 @@ if ( ! class_exists( 'ATHENA_SC_Migrate_Rules' ) ) {
 			'custom-file-input'       => 'Use .form-control with type="file"',
 			'custom-file-control'     => 'Use .form-control with type="file"',
 			'input-group-btn'         => 'Place the .btn directly inside .input-group',
+			'btn-group-toggle'        => 'Rebuild as .btn-check inputs with .btn labels',
 		);
 
 		/**
@@ -175,7 +176,6 @@ if ( ! class_exists( 'ATHENA_SC_Migrate_Rules' ) ) {
 			'tab'      => array( 'toggle', 'target' ),
 			'pill'     => array( 'toggle', 'target' ),
 			'button'   => array( 'toggle' ),
-			'buttons'  => array( 'toggle' ),
 			'tooltip'  => array( 'toggle', 'placement', 'title', 'trigger', 'html', 'container', 'delay', 'animation', 'selector', 'offset', 'boundary' ),
 			'popover'  => array( 'toggle', 'placement', 'title', 'content', 'trigger', 'html', 'container', 'delay', 'animation', 'selector', 'offset', 'boundary' ),
 		);
@@ -344,6 +344,13 @@ if ( ! class_exists( 'ATHENA_SC_Migrate_Rules' ) ) {
 			// from the .collapse element, so it has to move.
 			if ( $toggle === 'collapse' && isset( $attributes['parent'] ) && ! isset( $attributes['bs-parent'] ) ) {
 				$findings[] = array( 'kind' => 'attribute', 'item' => 'data-parent' ) + self::rule( self::MANUAL, null, 'Move to the .collapse element as data-bs-parent' );
+			}
+
+			// Bootstrap 5 dropped checkbox and radio button groups. A
+			// renamed attribute would do nothing, so a person rebuilds
+			// the group with .btn-check inputs instead.
+			if ( $toggle === 'buttons' && ! isset( $attributes['bs-toggle'] ) ) {
+				$findings[] = array( 'kind' => 'attribute', 'item' => 'data-toggle' ) + self::rule( self::MANUAL, null, 'data-toggle="buttons" was removed in v2; rebuild as .btn-check inputs with .btn labels' );
 			}
 
 			foreach ( array_unique( $names ) as $name ) {
