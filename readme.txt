@@ -3,7 +3,7 @@ Contributors: ucfwebcom
 Tags: athena-framework, shortcodes
 Requires at least: 6.2
 Tested up to: 7.1
-Stable tag: 0.7.12
+Stable tag: 1.0.0-alpha.1
 Requires PHP: 7.4
 License: GPLv3 or later
 License URI: http://www.gnu.org/copyleft/gpl-3.0.html
@@ -78,6 +78,19 @@ If any records are skipped, the site is set back to v1 while those records still
 
 
 == Changelog ==
+
+= 1.0.0-alpha.1 =
+Adds support for Athena v2 (Bootstrap 5). Sites stay on Athena v1 until they are migrated; see "Upgrading to Athena v2" above.
+
+Enhancements:
+* Added an Athena Framework version setting, defaulting to v1. On v2 sites, shortcodes output v2 class names and `data-bs-*` attributes, and responsive embeds, captions and image alignment use v2 classes.
+* Added an editor stylesheet for Athena v2 sites, and v2 classes in the TinyMCE Formats menu on those sites.
+* Added `wp athena-sc migrate audit`, which reports v1 markup in a site's content, and `wp athena-sc migrate run` and `wp athena-sc migrate revert`, which rewrite it to v2 and restore it. Retired brand classes are rewritten to their brand-conforming v2 equivalents.
+* Raised the minimum WordPress version to 6.2.
+* Modernized the Sass tooling and replaced sass-lint.
+
+Bug Fixes:
+* Fixed a crash in `[nav-item]`'s lookahead on libxml 2.15.
 
 = 0.7.12 =
 Bug Fix:
@@ -236,6 +249,9 @@ Enhancements:
 
 
 == Upgrade Notice ==
+
+= 1.0.0-alpha.1 =
+Adds Athena v2 support. Existing sites stay on Athena v1 and should see no change. When a site moves to Athena v2, **run `wp athena-sc migrate run` at the same time, not later** — see "Upgrading to Athena v2" for the steps.
 
 = 0.7.0 =
 This version includes style updates on the frontend and backend to ensure vanilla WordPress alignment classes (`alignleft`, `aligncenter`, `alignright`, `alignnone`) take precedence over Athena alignment classes when both are present on an element.
