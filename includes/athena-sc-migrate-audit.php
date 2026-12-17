@@ -170,11 +170,13 @@ if ( ! class_exists( 'ATHENA_SC_Migrate_Audit' ) ) {
 
 		/**
 		 * A SQL fragment that limits posts to the ones that are scanned.
+		 * `migrate run` uses it too, so both see the same posts.
 		 *
+		 * @since 1.0.0
 		 * @param string $alias The posts table's alias.
 		 * @return string
 		 */
-		private static function post_where( $alias ) {
+		public static function post_where( $alias ) {
 			global $wpdb;
 
 			$types = self::excluded_post_types();

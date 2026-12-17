@@ -131,6 +131,210 @@ if ( ! class_exists( 'ATHENA_SC_Migrate_Command' ) ) {
 		}
 
 		/**
+		 * Rewrites a site's Athena v1 markup to Athena v2 and sets the site to v2.
+		 *
+		 * Applies every finding `wp athena-sc migrate audit` lists as a
+		 * rename, in the same records. Without --yes, prints the changes
+		 * and writes nothing.
+		 *
+		 * Run it once, when the site moves to Athena v2. Everything it sees
+		 * then was written for v1, so `bg-secondary` (white in v1, black in
+		 * v2) becomes `bg-white`. Afterward the site is marked as migrated,
+		 * and a second run is refused without --force so content written for
+		 * v2 is never turned white.
+		 *
+		 * Each record's original is saved for `wp athena-sc migrate revert`.
+		 * Only class and data- attribute values change: text, scripts and
+		 * iframes are copied through as they are, and modified dates and save
+		 * hooks are left alone.
+		 *
+		 * ## OPTIONS
+		 *
+		 * [--yes]
+		 * : Write the changes. Without it, the command only reports them.
+		 *
+		 * [--force]
+		 * : Run on a site that has already been migrated.
+		 *
+		 * ## EXAMPLES
+		 *
+		 *     # See what would change on one site of a network.
+		 *     $ wp athena-sc migrate run --url=example.com/admissions > admissions.diff
+		 *
+		 *     # Make the changes.
+		 *     $ wp athena-sc migrate run --url=example.com/admissions --yes
+		 *
+		 * @when after_wp_load
+		 */
+		public function run( $args, $assoc_args ) {
+			$yes   = \WP_CLI\Utils\get_flag_value( $assoc_args, 'yes', false );
+			$force = \WP_CLI\Utils\get_flag_value( $assoc_args, 'force', false );
+
+			if ( ! class_exists( 'WP_HTML_Tag_Processor' ) ) {
+				WP_CLI::error( 'The migration needs WordPress 6.2 or later.' );
+			}
+
+			$migrated = get_option( ATHENA_SC_Config::$migrated_option );
+
+			if ( $migrated && ! $force ) {
+				WP_CLI::error( sprintf(
+					'%s was migrated on %s. Running again would treat content written for v2 as v1, and turn its bg-secondary white. Use --force to run anyway.',
+					home_url( '/' ),
+					$migrated
+				) );
+			}
+
+			$run     = new ATHENA_SC_Migrate_Run();
+			$changes = $run->find_changes();
+
+			if ( ! $yes ) {
+				foreach ( $changes as $change ) {
+					self::print_diff( $change );
+				}
+			}
+
+			$this->print_run_summary( $changes, $run->skipped );
+
+			if ( ! $yes ) {
+				WP_CLI::log( '' );
+				WP_CLI::log( 'Dry run: nothing was changed. Run again with --yes to make these changes and set the site to Athena v2.' );
+				return;
+			}
+
+			$run->apply( $changes );
+
+			WP_CLI::success( sprintf(
+				'Rewrote %d %s and set %s to Athena v2. Run `wp athena-sc migrate audit` to see what is left to fix by hand.',
+				count( $changes ),
+				count( $changes ) === 1 ? 'record' : 'records',
+				home_url( '/' )
+			) );
+		}
+
+		/**
+		 * Restores the content `wp athena-sc migrate run` changed and sets the site back to v1.
+		 *
+		 * A record is restored only if it still holds what `run` wrote.
+		 * Records edited since are listed and left alone unless --force is
+		 * given; their originals are kept, so a later `revert --force` can
+		 * still restore them. Without --yes, lists what would be restored
+		 * and changes nothing.
+		 *
+		 * ## OPTIONS
+		 *
+		 * [--yes]
+		 * : Restore the records. Without it, the command only lists them.
+		 *
+		 * [--force]
+		 * : Also restore records edited since `run`, discarding those edits.
+		 *
+		 * ## EXAMPLES
+		 *
+		 *     $ wp athena-sc migrate revert --url=example.com/admissions --yes
+		 *
+		 * @when after_wp_load
+		 */
+		public function revert( $args, $assoc_args ) {
+			$yes   = \WP_CLI\Utils\get_flag_value( $assoc_args, 'yes', false );
+			$force = \WP_CLI\Utils\get_flag_value( $assoc_args, 'force', false );
+
+			$run     = new ATHENA_SC_Migrate_Run();
+			$reverts = $run->find_reverts( $force );
+			$fields  = array( 'store', 'store_id', 'field', 'title' );
+
+			WP_CLI::log( WP_CLI::colorize( '%Y' . ( $yes ? 'Restored' : 'Would restore' ) . '%n' ) );
+			if ( $reverts['restore'] ) {
+				\WP_CLI\Utils\format_items( 'table', $reverts['restore'], $fields );
+			} else {
+				WP_CLI::log( 'None.' );
+			}
+
+			if ( $reverts['skip'] ) {
+				WP_CLI::log( '' );
+				WP_CLI::log( WP_CLI::colorize( '%Y' . 'Skipped' . '%n' ) );
+				\WP_CLI\Utils\format_items( 'table', $reverts['skip'], array_merge( $fields, array( 'reason' ) ) );
+			}
+
+			if ( ! $yes ) {
+				WP_CLI::log( '' );
+				WP_CLI::log( 'Dry run: nothing was changed. Run again with --yes to restore these records and set the site to Athena v1.' );
+				return;
+			}
+
+			$run->revert( $reverts );
+
+			if ( $reverts['skip'] ) {
+				WP_CLI::warning( sprintf(
+					'Set %s to Athena v1, but %d %s migrated content. Fix by hand, or run `wp athena-sc migrate revert --force --yes` to discard the edits.',
+					home_url( '/' ),
+					count( $reverts['skip'] ),
+					count( $reverts['skip'] ) === 1 ? 'record still holds' : 'records still hold'
+				) );
+				return;
+			}
+
+			WP_CLI::success( sprintf( 'Restored %d %s and set %s to Athena v1.', count( $reverts['restore'] ), count( $reverts['restore'] ) === 1 ? 'record' : 'records', home_url( '/' ) ) );
+		}
+
+		/**
+		 * Prints the lines a change rewrites, old above new.
+		 */
+		private static function print_diff( $change ) {
+			WP_CLI::log( '' );
+			WP_CLI::log( WP_CLI::colorize( '%B' . $change['label'] . ( $change['title'] !== '' ? ' (' . $change['title'] . ')' : '' ) . '%n' ) );
+
+			foreach ( $change['strings'] as $pair ) {
+				$old = explode( "\n", $pair[0] );
+				$new = explode( "\n", $pair[1] );
+
+				// Renames never add or remove lines, except when a class
+				// attribute spanning lines is rewritten onto one.
+				if ( count( $old ) !== count( $new ) ) {
+					$old = array( $pair[0] );
+					$new = array( $pair[1] );
+				}
+
+				foreach ( $old as $i => $line ) {
+					if ( $line !== $new[ $i ] ) {
+						WP_CLI::log( WP_CLI::colorize( '%r- %n' ) . $line );
+						WP_CLI::log( WP_CLI::colorize( '%g+ %n' ) . $new[ $i ] );
+					}
+				}
+			}
+		}
+
+		/**
+		 * Prints how many records and renames `run` found, by source.
+		 */
+		private function print_run_summary( $changes, $skipped ) {
+			$sources = array();
+
+			foreach ( $changes as $change ) {
+				$source = strtok( $change['label'], ' ' );
+				if ( ! isset( $sources[ $source ] ) ) {
+					$sources[ $source ] = array( 'source' => $source, 'records' => 0, 'renames' => 0 );
+				}
+				$sources[ $source ]['records']++;
+				$sources[ $source ]['renames'] += $change['count'];
+			}
+
+			WP_CLI::log( '' );
+			WP_CLI::log( WP_CLI::colorize( '%B' . home_url( '/' ) . '%n' ) );
+
+			if ( $sources ) {
+				\WP_CLI\Utils\format_items( 'table', array_values( $sources ), array( 'source', 'records', 'renames' ) );
+			} else {
+				WP_CLI::log( 'No stored content needs rewriting.' );
+			}
+
+			if ( $skipped ) {
+				WP_CLI::log( '' );
+				WP_CLI::log( WP_CLI::colorize( '%Y' . 'Skipped (not rewritten)' . '%n' ) );
+				\WP_CLI\Utils\format_items( 'table', $skipped, array( 'record', 'reason' ) );
+			}
+		}
+
+		/**
 		 * Sites the network audit skipped because this plugin isn't active
 		 * there, keyed by URL.
 		 *

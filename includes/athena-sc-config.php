@@ -440,6 +440,7 @@ if ( ! class_exists( 'ATHENA_SC_Config' ) ) {
 		<div class="wrap">
 			<h1><?php echo get_admin_page_title(); ?></h1>
 			<?php self::unmigrated_notice_html(); ?>
+			<?php self::migrated_v1_notice_html(); ?>
 			<form method="post" action="options.php">
 				<?php
 				settings_fields( self::$settings_page_prefix );
@@ -476,6 +477,33 @@ if ( ! class_exists( 'ATHENA_SC_Config' ) ) {
 				<p>
 					Run <code>wp athena-sc migrate audit</code> to see what would change, then
 					<code>wp athena-sc migrate run</code> to update it.
+				</p>
+			</div>
+		<?php
+		}
+
+
+		/**
+		 * Displays a warning on the settings page when the site's content
+		 * has been migrated to Athena v2 but the site is set to v1.
+		 *
+		 * @since 1.0.0
+		 * @return void
+		 **/
+		public static function migrated_v1_notice_html() {
+			if ( athena_sc_get_framework_version() !== 'v1' || ! athena_sc_is_site_migrated() ) {
+				return;
+			}
+		?>
+			<div class="notice notice-warning inline">
+				<p>
+					<strong>This site's content has been migrated to Athena v2, but the site is set to Athena v1.</strong>
+					Migrated content uses Athena v2 classes, and some of them display incorrectly
+					on v1. For example, <code>visually-hidden</code> text becomes visible.
+				</p>
+				<p>
+					Switch this setting back to Athena v2, or run
+					<code>wp athena-sc migrate revert</code> to restore the v1 content.
 				</p>
 			</div>
 		<?php
