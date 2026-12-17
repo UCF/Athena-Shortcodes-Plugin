@@ -7,8 +7,8 @@
  *
  * - rename:  a one-to-one replacement that `migrate run` can apply.
  * - manual:  no exact equivalent, or markup that needs a restructure.
- * - brand:   a retired brand class. Reported until the team signs off
- *            on a mapping (#133).
+ * - brand:   a retired brand class with no mapping. The mapped ones
+ *            (see $brand_renames) are renames, and `run` applies them.
  * - v2-only: a Bootstrap 5 class Athena v1 never had. It did nothing
  *            under v1 and starts working under v2.
  **/
@@ -92,6 +92,35 @@ if ( ! class_exists( 'ATHENA_SC_Migrate_Rules' ) ) {
 		);
 
 		/**
+		 * Retired brand classes, mapped the way Athena v2's compatibility
+		 * layer (framework-v1-compat.scss) displays them, so a migrated
+		 * page with compat off looks like the unmigrated page with compat
+		 * on. An empty string removes the class. Metallic Gold and
+		 * .bg-complementary-t-* are handled in classify_class().
+		 *
+		 * @var array
+		 */
+		private static $brand_renames = array(
+			// Complementary blue → black.
+			'bg-complementary'            => 'text-bg-secondary',
+			'bg-complementary-link'       => 'bg-secondary-link',
+			'text-complementary'          => 'text-black',
+			'text-complementary-aw'       => 'text-black',
+			'badge-complementary'         => 'text-bg-secondary',
+			'card-complementary'          => 'text-bg-secondary border-secondary',
+			'card-outline-complementary'  => 'border-secondary',
+			'btn-complementary'           => 'btn-secondary',
+			'btn-outline-complementary'   => 'btn-outline-secondary',
+			'btn-outline-i-complementary' => 'btn-outline-light',
+			// The serif faces fall back to the body face.
+			'font-serif'                  => '',
+			'font-slab-serif'             => '',
+			// Neither v2 nor its compatibility layer has pills or circles.
+			'badge-pill'                  => '',
+			'rounded-circle'              => '',
+		);
+
+		/**
 		 * Classes that need a person to fix them, with the reason.
 		 *
 		 * @var array
@@ -102,6 +131,7 @@ if ( ! class_exists( 'ATHENA_SC_Migrate_Rules' ) ) {
 			'card-blockquote'         => 'Use a .blockquote inside .card-body',
 			'card-inverse'            => 'Use .text-bg-dark or data-bs-theme="dark"',
 			'card-outline-inverse'    => 'No v2 equivalent',
+			'card-outline-i-complementary' => 'No v2 equivalent',
 			'media'                   => 'Use flex utilities (.d-flex)',
 			'media-body'              => 'Use flex utilities (.flex-grow-1)',
 			'text-hide'               => 'Removed; use visually hidden text',
@@ -204,11 +234,25 @@ if ( ! class_exists( 'ATHENA_SC_Migrate_Rules' ) ) {
 
 			// Retired brand elements: complementary blue, Metallic
 			// Gold, the serif faces, pills and circles.
+			if ( isset( self::$brand_renames[ $class ] ) ) {
+				return self::rule( self::RENAME, self::$brand_renames[ $class ], 'Retired brand class' );
+			}
+
+			if ( preg_match( '/^bg-complementary-t-(\d)$/', $class, $m ) ) {
+				return self::rule( self::RENAME, 'bg-secondary-t-' . $m[1], 'Retired brand class' );
+			}
+
+			// Metallic Gold → the matching Bold Gold shade, which v2
+			// names after its primary color.
 			if (
-				preg_match( '/(^|-)(complementary|metallic)(-|$)/', $class )
-				|| in_array( $class, array( 'font-serif', 'font-slab-serif', 'badge-pill', 'rounded-circle' ), true )
+				preg_match( '/^(bg)-metallic(-(?:lightest|lighter|darker|darkest))?(-link|-t-\d)?$/', $class, $m )
+				|| preg_match( '/^(text)-metallic(-(?:lightest|lighter|darker|darkest))?$/', $class, $m )
 			) {
-				return self::rule( self::BRAND, null, 'Retired brand class' );
+				return self::rule( self::RENAME, $m[1] . '-primary' . ( isset( $m[2] ) ? $m[2] : '' ) . ( isset( $m[3] ) ? $m[3] : '' ), 'Retired brand class' );
+			}
+
+			if ( preg_match( '/(^|-)(complementary|metallic)(-|$)/', $class ) ) {
+				return self::rule( self::BRAND, null, 'Retired brand class with no v2 equivalent' );
 			}
 
 			$patterns = array(
