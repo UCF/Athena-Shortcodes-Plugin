@@ -201,7 +201,11 @@ if ( ! class_exists( 'ATHENA_SC_Migrate_Command' ) ) {
 				return;
 			}
 
-			$run->apply( $changes );
+			try {
+				$run->apply( $changes );
+			} catch ( RuntimeException $e ) {
+				WP_CLI::error( $e->getMessage() );
+			}
 
 			WP_CLI::success( sprintf(
 				'Rewrote %d %s and set %s to Athena v2. Run `wp athena-sc migrate audit` to see what is left to fix by hand.',
@@ -261,11 +265,18 @@ if ( ! class_exists( 'ATHENA_SC_Migrate_Command' ) ) {
 				return;
 			}
 
-			$run->revert( $reverts );
+			$failed = $run->revert( $reverts );
+
+			if ( $failed ) {
+				WP_CLI::log( '' );
+				WP_CLI::log( WP_CLI::colorize( '%R' . 'Not restored' . '%n' ) );
+				\WP_CLI\Utils\format_items( 'table', $failed, array_merge( $fields, array( 'reason' ) ) );
+				$reverts['skip'] = array_merge( $reverts['skip'], $failed );
+			}
 
 			if ( $reverts['skip'] ) {
 				WP_CLI::warning( sprintf(
-					'Set %s to Athena v1, but %d %s migrated content. Fix by hand, or run `wp athena-sc migrate revert --force --yes` to discard the edits.',
+					'Set %s to Athena v1, but %d %s migrated content. Run `wp athena-sc migrate revert --yes` again to retry records that could not be written, fix edited records by hand, or add --force to discard their edits.',
 					home_url( '/' ),
 					count( $reverts['skip'] ),
 					count( $reverts['skip'] ) === 1 ? 'record still holds' : 'records still hold'

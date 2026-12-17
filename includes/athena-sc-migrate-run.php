@@ -57,14 +57,31 @@ if ( ! class_exists( 'ATHENA_SC_Migrate_Run' ) ) {
 		/**
 		 * Applies changes from find_changes(), saving each original first.
 		 *
+		 * Stops at the first record that can't be written, before the site
+		 * is marked as migrated or set to v2. The records written before it
+		 * have their originals saved, so `revert` can undo them.
+		 *
 		 * @since 1.0.0
 		 * @param array $changes The changes to apply.
 		 * @return void
+		 * @throws RuntimeException When a record can't be written.
 		 */
 		public function apply( $changes ) {
-			foreach ( $changes as $change ) {
-				$this->save_backup( $change );
-				$this->write( $change['store'], $change['store_id'], $change['field'], $change['new'] );
+			foreach ( $changes as $done => $change ) {
+				$previous = $this->save_backup( $change );
+
+				if ( ! $this->write( $change['store'], $change['store_id'], $change['field'], $change['new'] ) ) {
+					$this->set_backup_fields( $change['store'], $change['store_id'], $previous );
+
+					throw new RuntimeException( sprintf(
+						'Could not write %s, so the migration stopped. %d %s before it %s rewritten; run `wp athena-sc migrate revert --yes` to undo %s. The framework option and the migrated marker were not changed.',
+						$change['label'],
+						$done,
+						$done === 1 ? 'record' : 'records',
+						$done === 1 ? 'was' : 'were',
+						$done === 1 ? 'it' : 'them'
+					) );
+				}
 			}
 
 			update_option( ATHENA_SC_Config::$migrated_option, gmdate( 'c' ), false );
@@ -113,14 +130,22 @@ if ( ! class_exists( 'ATHENA_SC_Migrate_Run' ) ) {
 		 * Backups of skipped records are kept for a later `revert --force`.
 		 *
 		 * @since 1.0.0
+		 * A record that can't be written keeps its backup, so running
+		 * `revert` again retries it.
+		 *
 		 * @param array $reverts The result of find_reverts().
-		 * @return void
+		 * @return array The records that could not be written.
 		 */
 		public function revert( $reverts ) {
-			$done = array();
+			$done   = array();
+			$failed = array();
 
 			foreach ( $reverts['restore'] as $record ) {
-				$this->write( $record['store'], $record['store_id'], $record['field'], $record['original'] );
+				if ( ! $this->write( $record['store'], $record['store_id'], $record['field'], $record['original'] ) ) {
+					$failed[] = $record + array( 'reason' => 'could not be written' );
+					continue;
+				}
+
 				$done[ $record['store'] . '|' . $record['store_id'] ][] = $record['field'];
 			}
 
@@ -137,13 +162,15 @@ if ( ! class_exists( 'ATHENA_SC_Migrate_Run' ) ) {
 			}
 
 			// The site counts as migrated while any migrated content is left.
-			if ( ! $reverts['skip'] ) {
+			if ( ! $reverts['skip'] && ! $failed ) {
 				delete_option( ATHENA_SC_Config::$migrated_option );
 			}
 
 			update_option( ATHENA_SC_Config::$option_prefix . 'framework_version', 'v1' );
 
 			self::purge_page_cache();
+
+			return $failed;
 		}
 
 		/**
@@ -601,19 +628,27 @@ if ( ! class_exists( 'ATHENA_SC_Migrate_Run' ) ) {
 
 		/**
 		 * Saves a record's original value and a hash of what `run` writes.
-		 * If `run --force` changes a record again and nobody has edited
-		 * it since the last run, the first original is kept.
+		 *
+		 * A record `run --force` changes again keeps its first original.
+		 * If it was edited since the last run, it also keeps the old hash,
+		 * so `revert` lists it as edited and restores it only with --force,
+		 * rather than discarding the edit without asking.
+		 *
+		 * @return array The record's backup fields before this change.
 		 */
 		private function save_backup( $change ) {
-			$fields = $this->get_backup_fields( $change['store'], $change['store_id'] );
-			$saved  = isset( $fields[ $change['field'] ] ) ? $fields[ $change['field'] ] : null;
+			$previous = $this->get_backup_fields( $change['store'], $change['store_id'] );
+			$saved    = isset( $previous[ $change['field'] ] ) ? $previous[ $change['field'] ] : null;
+			$fields   = $previous;
 
 			$fields[ $change['field'] ] = array(
-				'original' => $saved && md5( $change['old'] ) === $saved['hash'] ? $saved['original'] : $change['old'],
-				'hash'     => md5( $change['new'] ),
+				'original' => $saved ? $saved['original'] : $change['old'],
+				'hash'     => ! $saved || md5( $change['old'] ) === $saved['hash'] ? md5( $change['new'] ) : $saved['hash'],
 			);
 
 			$this->set_backup_fields( $change['store'], $change['store_id'], $fields );
+
+			return $previous;
 		}
 
 		private function get_backup_fields( $store, $store_id ) {
@@ -705,6 +740,9 @@ if ( ! class_exists( 'ATHENA_SC_Migrate_Run' ) ) {
 
 		/**
 		 * Writes a field's stored value and clears its object cache.
+		 *
+		 * @return bool Whether the field now holds the value. False if the
+		 *              query failed or the record no longer exists.
 		 */
 		private function write( $store, $store_id, $field, $value ) {
 			global $wpdb;
@@ -715,7 +753,7 @@ if ( ! class_exists( 'ATHENA_SC_Migrate_Run' ) ) {
 				$wpdb->update( $wpdb->options, array( 'option_value' => $value ), array( 'option_name' => $store_id ) );
 				wp_cache_delete( $store_id, 'options' );
 				wp_cache_delete( 'alloptions', 'options' );
-				return;
+				return $this->read( $store, $store_id, $field ) === $value;
 			}
 
 			if ( $type === 'meta' ) {
@@ -733,6 +771,10 @@ if ( ! class_exists( 'ATHENA_SC_Migrate_Run' ) ) {
 			} else {
 				clean_term_cache( $store_id, $type === 'description' ? $key : '' );
 			}
+
+			// $wpdb->update() returns 0 both when nothing matched and when
+			// the value was already there, so check what is stored.
+			return $this->read( $store, $store_id, $field ) === $value;
 		}
 
 		private function title( $store, $store_id ) {
