@@ -1,7 +1,7 @@
 === Athena Shortcodes Plugin ===
 Contributors: ucfwebcom
 Tags: athena-framework, shortcodes
-Requires at least: 5.3
+Requires at least: 6.2
 Tested up to: 7.1
 Stable tag: 0.7.12
 Requires PHP: 7.4
@@ -45,14 +45,14 @@ Don't change it by hand. `migrate run` sets it to v2 when it finishes, and `migr
 
 = Upgrade steps =
 
-On a multisite network, run each command per site with `--url`. The audit can also cover every site at once with `--network`.
+The migration commands need WordPress 6.2 or later, for its HTML Tag Processor. On a multisite network, run each command per site with `--url`. The audit can also cover every site at once with `--network`.
 
 1. Back up the database.
 2. Audit the site: `wp athena-sc migrate audit`. Add `--format=csv` for one row per finding. Nothing is changed.
 3. Preview the changes: `wp athena-sc migrate run` prints every line it would rewrite, old above new, and writes nothing.
 4. Migrate: `wp athena-sc migrate run --yes`. This rewrites the content and sets the site to Athena v2.
 5. Review what the audit reported as `manual`, `brand` and `review`. The command doesn't change these; a person needs to.
-6. Check rendered output: `wp athena-sc migrate audit --render` renders each page with the framework set to v2 and reports v1 markup that comes from other plugins and the theme rather than from stored content.
+6. Check rendered content: `wp athena-sc migrate audit --render` runs each post's content through `the_content` with the framework set to v2, and reports v1 markup that shortcodes and content filters add rather than stored content. It doesn't render theme templates, so headers, footers and sidebars have to be checked in a browser.
 
 The command only changes class names and `data-` attribute values in post content, post and term meta (including ACF fields), nav menu item classes, term descriptions, widgets, ACF options pages and theme mods. Text, scripts and iframes are copied through as they are, and modified dates are left alone.
 
@@ -64,7 +64,7 @@ Some v1 markup has no one-for-one v2 replacement, and some lives where the comma
 * **Grid ordering** (`push-*`, `pull-*`) needs to be rebuilt with `order-*` and `offset-*`.
 * **Card decks and card columns** (`card-deck`, `card-columns`) need to be rebuilt with grid columns or `row-cols-*`.
 * **Stored CSS and JavaScript** can reference v1 classes. The audit lists Additional CSS and Page Assets files for review; scripts inside post content aren't checked.
-* **Markup other plugins and the theme output when a page renders** isn't stored in the database, so the command never sees it. `audit --render` reports it.
+* **Markup generated when a page renders** isn't stored in the database, so the command never sees it. `audit --render` reports what shortcodes and content filters add to post content. Markup from theme templates and other plugins outside the content area isn't checked by either command.
 
 Because of these, **keep the theme's Athena v1 compatibility layer on after migrating** (Customizer > Athena Framework > Load the Athena v1 compatibility layer). It keeps v1 markup working on v2. Turn it off only once `audit --render` comes back clean and the manual findings have been fixed — and even then, check the site, since a clean audit is necessary but not sufficient.
 
@@ -73,6 +73,8 @@ Because of these, **keep the theme's Athena v1 compatibility layer on after migr
 `wp athena-sc migrate revert` restores what `run` changed and sets the site back to Athena v1. Like `run`, it only lists what it would do until `--yes` is given.
 
 A record is restored only if it still holds what `run` wrote. Records edited since the migration are listed and left alone, and their originals are kept. `revert --force` restores those too, discarding the edits.
+
+If any records are skipped, the site is set back to v1 while those records still hold v2 markup, and the site stays marked as migrated. The settings page warns about this until it is resolved, either by running `revert --force --yes`, which restores those records and discards their edits, or by switching the framework option back to Athena v2 to keep the site migrated.
 
 
 == Changelog ==
